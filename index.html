@@ -4,946 +4,338 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Searsmont Risk — WA Commercial Renewal Ledger</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
-
-  :root {
-    --paper: #F5F1E6;
-    --paperDark: #EDE7D6;
-    --ink: #1B2A3A;
-    --inkSoft: #3D4C5C;
-    --green: #2E5C4C;
-    --greenDark: #1E3E33;
-    --greenPale: #E3ECE7;
-    --gold: #B8863C;
-    --goldPale: #F3E7D2;
-    --rule: #CBC2A8;
-    --red: #8B3A3A;
-    --redPale: #F1E1DE;
+  :root{
+    --paper:#F5F1E6; --paperDark:#EDE7D6; --ink:#1B2A3A; --inkSoft:#4A5968;
+    --green:#2E5C4C; --greenDark:#1E3E33; --greenPale:#E3ECE7;
+    --gold:#B8863C; --goldPale:#F3E7D2; --rule:#CBC2A8; --red:#8B3A3A; --redPale:#F1E1DE;
     color-scheme: light;
   }
-
-  * { box-sizing: border-box; }
-
-  body {
-    margin: 0;
-    background: var(--paper);
-    font-family: 'IBM Plex Sans', sans-serif;
-    color: var(--ink);
-    -webkit-font-smoothing: antialiased;
+  *{box-sizing:border-box;}
+  body{margin:0; background:var(--paper); font-family:'IBM Plex Sans',sans-serif; color:var(--ink); -webkit-font-smoothing:antialiased;}
+  .mono{font-family:'IBM Plex Mono',monospace;}
+  .disp{font-family:'Fraunces',serif;}
+  input[type=range]{accent-color:var(--green); width:100%; cursor:pointer;}
+  select{width:100%; padding:8px 10px; border:1px solid var(--rule); border-radius:3px; font-size:13px; background:var(--paper); color:var(--ink); font-family:'IBM Plex Sans',sans-serif;}
+  .header-outer{border-bottom:2px solid var(--ink); background:var(--paper);}
+  .header{max-width:1160px; margin:0 auto; padding:20px 32px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px;}
+  .wrap{max-width:1160px; margin:0 auto; padding:28px 32px 64px;}
+  .kpi-strip{display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:24px;}
+  .kpi{background:#fff; border:1px solid var(--rule); border-radius:4px; padding:16px 20px;}
+  .kpi-label{font-size:10px; letter-spacing:.09em; text-transform:uppercase; color:var(--inkSoft); margin-bottom:6px;}
+  .kpi-val{font-family:'IBM Plex Mono',monospace; font-size:22px; font-weight:500; color:var(--ink);}
+  .kpi-sub{font-size:11px; color:var(--inkSoft); margin-top:4px;}
+  .card{background:#fff; border:1px solid var(--rule); border-radius:4px; padding:22px 26px; margin-bottom:24px;}
+  .ticket-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:20px;}
+  .btn{display:inline-flex; align-items:center; gap:8px; padding:9px 16px; border-radius:3px; font-size:12px; font-weight:500; cursor:pointer; text-decoration:none; border:1px solid var(--greenDark); background:var(--green); color:#fff; transition:background .15s;}
+  .btn:hover{background:var(--greenDark);}
+  .btn-ghost{background:transparent; color:var(--ink); border:1px solid var(--rule);}
+  .btn-ghost:hover{background:var(--paperDark);}
+  .table-wrap{border:1px solid var(--rule); border-radius:4px; overflow:hidden; background:#fff; overflow-x:auto;}
+  .head-row, .row{display:grid; grid-template-columns:2.1fr 1.1fr 1.1fr 1.6fr 1.4fr 0.9fr 1.2fr; min-width:920px; padding:14px 20px; align-items:center; gap:12px;}
+  .head-row{background:var(--greenPale); font-size:10.5px; letter-spacing:.07em; text-transform:uppercase; color:var(--greenDark); font-weight:600;}
+  .row{border-top:1px solid var(--rule); cursor:pointer; transition:background .12s;}
+  .row:hover{background:var(--paperDark);}
+  .pill{display:inline-block; font-family:'IBM Plex Mono',monospace; font-size:10px; padding:2px 6px; border-radius:3px; letter-spacing:.03em;}
+  .pill-es{color:var(--red); background:var(--redPale);}
+  .pill-lock{color:var(--inkSoft); background:var(--paperDark); border:1px dashed var(--rule);}
+  .pill-direct{color:var(--greenDark); background:var(--greenPale);}
+  .detail{min-width:920px; padding:16px 24px 20px 44px; border-top:1px solid var(--rule); background:var(--paper); display:grid; grid-template-columns:repeat(4,1fr); gap:18px; font-size:12px;}
+  .bar-bg{background:var(--paperDark); height:6px; border-radius:3px; overflow:hidden;}
+  .bar-fill{height:100%;}
+  .status-box{padding:48px 24px; text-align:center; color:var(--inkSoft); font-size:13px;}
+  @media (max-width:900px){
+    .kpi-strip, .ticket-grid{grid-template-columns:1fr 1fr;}
+    .header, .wrap{padding-left:18px; padding-right:18px;}
   }
-
-  .mono { font-family: 'IBM Plex Mono', monospace; }
-  .disp { font-family: 'Fraunces', serif; }
-
-  /* Header */
-  .header {
-    border-bottom: 2px solid var(--ink);
-    padding: 18px 32px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 16px;
-    background: var(--paper);
-  }
-
-  .brand-wrap {
-    display: flex;
-    align-items: baseline;
-    gap: 12px;
-    flex-wrap: wrap;
-  }
-
-  .header-right {
-    display: flex;
-    align-items: center;
-    gap: 20px;
-    flex-wrap: wrap;
-  }
-
-  /* Two-State Mode Toggle Pill */
-  .mode-toggle {
-    display: inline-flex;
-    background: var(--paperDark);
-    border: 1px solid var(--rule);
-    border-radius: 999px;
-    padding: 3px;
-    gap: 2px;
-  }
-
-  .mode-btn {
-    border: none;
-    background: transparent;
-    color: var(--inkSoft);
-    font-family: 'IBM Plex Mono', monospace;
-    font-size: 11px;
-    font-weight: 500;
-    padding: 6px 12px;
-    border-radius: 999px;
-    cursor: pointer;
-    transition: all 0.15s ease;
-    letter-spacing: 0.02em;
-  }
-
-  .mode-btn.active-public {
-    background: var(--ink);
-    color: var(--paper);
-  }
-
-  .mode-btn.active-unlocked {
-    background: var(--green);
-    color: #fff;
-  }
-
-  /* Main Container */
-  .wrap {
-    max-width: 1180px;
-    margin: 0 auto;
-    padding: 28px 32px 64px;
-  }
-
-  /* Filter Ticket Card */
-  .card {
-    background: #fff;
-    border: 1px solid var(--rule);
-    border-radius: 4px;
-    padding: 22px 26px;
-    margin-bottom: 28px;
-  }
-
-  .card-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 10px;
-    border-bottom: 1px solid var(--rule);
-    padding-bottom: 12px;
-    margin-bottom: 18px;
-  }
-
-  .card-title {
-    font-size: 11px;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--inkSoft);
-    font-weight: 600;
-  }
-
-  .kpi-strip {
-    font-family: 'IBM Plex Mono', monospace;
-    font-size: 11px;
-    color: var(--inkSoft);
-  }
-
-  .kpi-strip strong {
-    color: var(--greenDark);
-    font-weight: 600;
-  }
-
-  .ticket-grid {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 22px;
-    align-items: start;
-  }
-
-  .ctrl-label {
-    font-size: 12px;
-    color: var(--inkSoft);
-    display: block;
-    margin-bottom: 6px;
-  }
-
-  input[type=range] {
-    accent-color: var(--green);
-    width: 100%;
-    cursor: pointer;
-  }
-
-  select {
-    width: 100%;
-    padding: 9px 10px;
-    border: 1px solid var(--rule);
-    border-radius: 3px;
-    font-size: 13px;
-    font-family: 'IBM Plex Sans', sans-serif;
-    background: var(--paper);
-    color: var(--ink);
-    cursor: pointer;
-  }
-
-  select:focus {
-    outline: 1px solid var(--green);
-    border-color: var(--green);
-  }
-
-  /* Top Highlight Banner */
-  .banner-wrap {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 18px;
-    margin-bottom: 22px;
-    flex-wrap: wrap;
-  }
-
-  .banner-left {
-    display: flex;
-    align-items: center;
-    gap: 18px;
-    flex: 1;
-    min-width: 280px;
-  }
-
-  .btn-export {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 10px 16px;
-    border-radius: 3px;
-    font-family: 'IBM Plex Mono', monospace;
-    font-size: 12px;
-    font-weight: 500;
-    border: 1px solid var(--greenDark);
-    background: var(--green);
-    color: #fff;
-    cursor: pointer;
-    transition: background 0.15s ease;
-    white-space: nowrap;
-  }
-
-  .btn-export:hover:not(:disabled) {
-    background: var(--greenDark);
-  }
-
-  .btn-export:disabled {
-    background: var(--paperDark);
-    border-color: var(--rule);
-    color: var(--inkSoft);
-    cursor: not-allowed;
-  }
-
-  /* Table */
-  .table-wrap {
-    border: 1px solid var(--rule);
-    border-radius: 4px;
-    overflow: hidden;
-    background: #fff;
-    overflow-x: auto;
-  }
-
-  .table-inner {
-    min-width: 920px;
-  }
-
-  .head-row {
-    display: grid;
-    grid-template-columns: 2.5fr 1.15fr 0.75fr 0.95fr 1.75fr 1.15fr 1.1fr;
-    padding: 12px 18px;
-    background: var(--greenPale);
-    font-size: 11px;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--greenDark);
-    font-weight: 600;
-    gap: 10px;
-  }
-
-  .row {
-    display: grid;
-    grid-template-columns: 2.5fr 1.15fr 0.75fr 0.95fr 1.75fr 1.15fr 1.1fr;
-    padding: 15px 18px;
-    border-top: 1px solid var(--rule);
-    cursor: pointer;
-    align-items: center;
-    gap: 10px;
-    transition: background 0.12s ease;
-  }
-
-  .row-hover:hover {
-    background: var(--paperDark) !important;
-  }
-
-  /* Flags & Badges */
-  .flag-es {
-    font-family: 'IBM Plex Mono', monospace;
-    font-size: 10px;
-    color: var(--red);
-    background: var(--redPale);
-    padding: 2px 6px;
-    border-radius: 3px;
-    white-space: nowrap;
-  }
-
-  .flag-oos {
-    font-family: 'IBM Plex Mono', monospace;
-    font-size: 10px;
-    color: var(--gold);
-    background: var(--goldPale);
-    border: 1px solid rgba(184, 134, 60, 0.3);
-    padding: 1px 5px;
-    border-radius: 3px;
-    white-space: nowrap;
-  }
-
-  .locked-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-family: 'IBM Plex Mono', monospace;
-    font-size: 11.5px;
-    color: var(--ink);
-    background: var(--paperDark);
-    border: 1px dashed var(--rule);
-    padding: 3px 8px;
-    border-radius: 3px;
-  }
-
-  /* Bar Visualizer */
-  .bar-bg {
-    background: var(--paperDark);
-    height: 6px;
-    border-radius: 3px;
-    overflow: hidden;
-  }
-
-  .bar-fill {
-    height: 100%;
-    border-radius: 3px;
-  }
-
-  /* Expandable Detail Drawer */
-  .detail {
-    padding: 16px 20px 18px 42px;
-    border-top: 1px solid var(--rule);
-    background: var(--paper);
-    display: grid;
-    grid-template-columns: 1.4fr 0.9fr 1.2fr 1.4fr;
-    gap: 18px;
-    font-size: 12px;
-    align-items: center;
-  }
-
-  .detail-label {
-    color: var(--inkSoft);
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    margin-bottom: 4px;
-  }
-
-  .detail-val {
-    font-weight: 500;
-    color: var(--ink);
-    font-size: 13px;
-  }
-
-  .btn-action {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 7px 12px;
-    border-radius: 3px;
-    font-family: 'IBM Plex Mono', monospace;
-    font-size: 11px;
-    font-weight: 500;
-    cursor: pointer;
-    border: 1px solid var(--ink);
-    background: var(--ink);
-    color: var(--paper);
-    transition: opacity 0.15s ease;
-  }
-
-  .btn-action:hover { opacity: 0.88; }
-
-  .btn-action-secondary {
-    border: 1px solid var(--green);
-    background: var(--greenPale);
-    color: var(--greenDark);
-  }
-
-  .empty-state {
-    padding: 40px 24px;
-    text-align: center;
-    color: var(--inkSoft);
-    font-size: 14px;
-  }
-
-  /* Footer */
-  .footer-note {
-    margin-top: 20px;
-    font-size: 11.5px;
-    color: var(--inkSoft);
-    line-height: 1.65;
-    display: flex;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 12px;
-  }
-
-  /* Modal */
-  .modal-backdrop {
-    position: fixed;
-    inset: 0;
-    background: rgba(27, 42, 58, 0.55);
-    display: none;
-    align-items: center;
-    justify-content: center;
-    padding: 20px;
-    z-index: 100;
-  }
-
-  .modal-backdrop.open { display: flex; }
-
-  .modal-box {
-    background: var(--paper);
-    border: 1px solid var(--ink);
-    border-radius: 4px;
-    max-width: 440px;
-    width: 100%;
-    padding: 26px 28px;
-    box-shadow: 0 18px 40px rgba(27, 42, 58, 0.22);
-  }
-
-  .modal-input {
-    width: 100%;
-    padding: 9px 11px;
-    border: 1px solid var(--rule);
-    border-radius: 3px;
-    background: #fff;
-    font-family: 'IBM Plex Sans', sans-serif;
-    font-size: 13px;
-    color: var(--ink);
-    margin-bottom: 12px;
-  }
-
-  /* Toast */
-  .toast {
-    position: fixed;
-    bottom: 24px;
-    right: 24px;
-    background: var(--ink);
-    color: var(--paper);
-    font-family: 'IBM Plex Mono', monospace;
-    font-size: 12px;
-    padding: 10px 16px;
-    border-radius: 4px;
-    opacity: 0;
-    transform: translateY(8px);
-    pointer-events: none;
-    transition: all 0.2s ease;
-    z-index: 200;
-  }
-
-  .toast.show {
-    opacity: 1;
-    transform: translateY(0);
-  }
-
-  @media (max-width: 860px) {
-    .header { padding: 16px 20px; }
-    .wrap { padding: 20px 16px 48px; }
-    .ticket-grid { grid-template-columns: 1fr 1fr; }
-    .detail { grid-template-columns: 1fr 1fr; padding-left: 20px; }
-  }
-
-  @media (max-width: 520px) {
-    .ticket-grid { grid-template-columns: 1fr; }
-    .detail { grid-template-columns: 1fr; }
+  @media (max-width:560px){
+    .kpi-strip, .ticket-grid{grid-template-columns:1fr;}
   }
 </style>
 </head>
 <body>
 
-<!-- Header -->
-<header class="header">
-  <div class="brand-wrap">
-    <span class="disp" style="font-size: 24px; font-weight: 600;">Ledgerline</span>
-    <span class="mono" style="font-size: 11px; color: var(--inkSoft); letter-spacing: 0.08em; text-transform: uppercase;">WA Commercial Renewal Ledger</span>
-  </div>
-
-  <div class="header-right">
-    <!-- Mode Toggle Pill -->
-    <div class="mode-toggle" role="group" aria-label="View Mode">
-      <button id="btnPublic" class="mode-btn active-public" type="button">Public Teaser (Masked)</button>
-      <button id="btnUnlocked" class="mode-btn" type="button">Broker Unlocked</button>
+<div class="header-outer">
+  <div class="header">
+    <div style="display:flex; align-items:baseline; gap:12px; flex-wrap:wrap;">
+      <span class="disp" style="font-size:24px; font-weight:600; letter-spacing:-.01em;">Searsmont Risk</span>
+      <span class="mono" style="font-size:11px; color:var(--inkSoft); letter-spacing:.08em; text-transform:uppercase;">WA Commercial Renewal Ledger</span>
     </div>
-
-    <div style="text-align: right;">
-      <div style="font-size: 13px; font-weight: 500;">Searsmont Valley Management</div>
-      <div class="mono" style="font-size: 11px; color: var(--inkSoft);">WA Producer #1017377</div>
-    </div>
-  </div>
-</header>
-
-<main class="wrap">
-  <!-- Underwriting Filter Ticket Card -->
-  <section class="card">
-    <div class="card-head">
-      <div class="card-title">Underwriting Filter Ticket</div>
-      <div class="kpi-strip" id="kpiStrip">
-        5,831 active renewals tracked &bull; 203 heavy public works (5+) &bull; Showing <strong>17</strong> matching
+    <div style="display:flex; align-items:center; gap:18px; flex-wrap:wrap;">
+      <div style="text-align:right;">
+        <div style="font-size:12px; font-weight:600;">Searsmont Valley Management</div>
+        <div class="mono" style="font-size:10.5px; color:var(--inkSoft);">WA Producer #1017377 &bull; Public Teaser</div>
       </div>
+      <a class="btn" href="mailto:desk@searsmontrisk.com?subject=Searsmont%20Risk%20%E2%80%94%20Co-Broker%20%2F%20Dossier%20Inquiry">Request Dossier Access</a>
     </div>
-
-    <div class="ticket-grid">
-      <div>
-        <label class="ctrl-label" for="pwSlider">Min Public Works Jobs</label>
-        <div class="mono" id="pwOut" style="font-size: 20px; font-weight: 500; margin-bottom: 8px;">5+ jobs</div>
-        <input type="range" id="pwSlider" min="5" max="150" step="1" value="5" />
-      </div>
-
-      <div>
-        <label class="ctrl-label" for="paperSelect">Carrier Paper</label>
-        <select id="paperSelect">
-          <option value="ALL">All Carriers</option>
-          <option value="E&S">E&amp;S / Specialty Only</option>
-          <option value="Standard">Standard / Admitted Only</option>
-        </select>
-        <div style="font-size: 11px; color: var(--inkSoft); margin-top: 7px;">
-          Isolate surplus lines &amp; complex commercial risks.
-        </div>
-      </div>
-
-      <div>
-        <label class="ctrl-label" for="tradeSelect">Trade / Specialty</label>
-        <select id="tradeSelect">
-          <option value="ALL">All Specialties</option>
-          <option value="GENERAL">GENERAL</option>
-          <option value="GLAZING/GLASS">GLAZING/GLASS</option>
-          <option value="MASONRY">MASONRY</option>
-          <option value="FENCING">FENCING</option>
-          <option value="Floor Covering and Counter Tops">Floor Covering and Counter Tops</option>
-        </select>
-      </div>
-
-      <div>
-        <label class="ctrl-label" for="domicileSelect">Domicile</label>
-        <select id="domicileSelect">
-          <option value="ALL">All States</option>
-          <option value="WA">WA Domiciled Only</option>
-          <option value="OOS">Out-of-State / OR</option>
-        </select>
-      </div>
-    </div>
-  </section>
-
-  <!-- Top Highlight Banner -->
-  <section class="banner-wrap">
-    <div class="banner-left" id="bannerContent"></div>
-    <div>
-      <button id="exportBtn" class="btn-export" type="button" disabled title="Broker Access Required">
-        <span>Export CSV</span>
-        <span id="exportSub" style="font-size: 10px; opacity: 0.85;">(Broker Access Required)</span>
-      </button>
-    </div>
-  </section>
-
-  <!-- Data Table -->
-  <section class="table-wrap">
-    <div class="table-inner">
-      <div class="head-row">
-        <div>Account</div>
-        <div>Trade</div>
-        <div>PW Jobs</div>
-        <div>GL Limit</div>
-        <div>Incumbent Carrier</div>
-        <div>X-Date</div>
-        <div>PW Intensity</div>
-      </div>
-      <div id="tableBody"></div>
-    </div>
-  </section>
-
-  <!-- Footer Note -->
-  <footer class="footer-note">
-    <div>
-      Live data sourced from Washington State L&amp;I open datasets (Contractor Licensing, Insurance, Surety Bonds, and Public Works) and refreshed weekly. Click any row to inspect surety details and contact actions.
-    </div>
-    <div class="mono" style="white-space: nowrap;">$2M+ GL &bull; 60&ndash;90 Day X-Date Window</div>
-  </footer>
-</main>
-
-<!-- Request Broker Access Modal -->
-<div class="modal-backdrop" id="accessModal" aria-hidden="true">
-  <div class="modal-box">
-    <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px;">
-      <div class="disp" style="font-size: 20px; font-weight: 600;">Request Broker Access</div>
-      <button id="closeModalBtn" type="button" style="background: none; border: none; font-size: 18px; cursor: pointer; color: var(--inkSoft);">&times;</button>
-    </div>
-    <p style="font-size: 13px; color: var(--inkSoft); margin: 0 0 16px; line-height: 1.5;" id="modalContext">
-      Unlock full entity names, direct phone numbers, WAOIC incumbent agency records, and weekly CSV exports for Washington commercial renewals.
-    </p>
-    <form id="accessForm">
-      <label class="ctrl-label" for="brokerName">Your Name &amp; Brokerage</label>
-      <input class="modal-input" id="brokerName" type="text" placeholder="e.g., Alex Morgan — Pacific Commercial Risk" required />
-      <label class="ctrl-label" for="brokerEmail">Work Email</label>
-      <input class="modal-input" id="brokerEmail" type="email" placeholder="alex@brokerage.com" required />
-      <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px;">
-        <button type="button" id="cancelModalBtn" class="btn-action btn-action-secondary">Cancel</button>
-        <button type="submit" class="btn-action">Submit Request</button>
-      </div>
-    </form>
   </div>
 </div>
 
-<!-- Toast Notification -->
-<div class="toast" id="toast"></div>
+<div class="wrap">
+  <div class="kpi-strip">
+    <div class="kpi">
+      <div class="kpi-label">Active Renewals Shown</div>
+      <div class="kpi-val" id="kpiCount">—</div>
+      <div class="kpi-sub">Deduplicated WA L&amp;I filings</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Public Works Volume</div>
+      <div class="kpi-val" id="kpiVol">—</div>
+      <div class="kpi-sub">Cumulative prime contracts</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">E&amp;S / Specialty Paper</div>
+      <div class="kpi-val" id="kpiEs">—</div>
+      <div class="kpi-sub">Surplus lines &amp; specialty carriers</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Median Contract Volume</div>
+      <div class="kpi-val" id="kpiMed">—</div>
+      <div class="kpi-sub">Per matched contractor</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:16px; border-bottom:1px solid var(--rule); padding-bottom:10px;">
+      <span class="mono" style="font-size:11px; letter-spacing:.1em; text-transform:uppercase; color:var(--inkSoft);">Underwriting Filter Ticket</span>
+      <span class="mono" id="windowLabel" style="font-size:11px; color:var(--greenDark);">Live Supabase Feed &bull; Masked Entities</span>
+    </div>
+    <div class="ticket-grid">
+      <div>
+        <label style="font-size:12px; color:var(--inkSoft); display:block; margin-bottom:6px;">Min Public Works Volume</label>
+        <div class="mono" id="minVolOut" style="font-size:18px; font-weight:500; margin-bottom:6px;">$500K+</div>
+        <input type="range" id="minVol" min="500000" max="25000000" step="500000" value="500000">
+      </div>
+      <div>
+        <label style="font-size:12px; color:var(--inkSoft); display:block; margin-bottom:6px;">Carrier Paper</label>
+        <select id="paperFilter">
+          <option value="all">All Carriers (Admitted + E&amp;S)</option>
+          <option value="es">E&amp;S / Specialty Paper Only</option>
+          <option value="admitted">Standard / Admitted Paper</option>
+        </select>
+      </div>
+      <div>
+        <label style="font-size:12px; color:var(--inkSoft); display:block; margin-bottom:6px;">Trade / Specialty</label>
+        <select id="tradeFilter">
+          <option value="all">All Trades</option>
+        </select>
+      </div>
+      <div>
+        <label style="font-size:12px; color:var(--inkSoft); display:block; margin-bottom:6px;">Incumbent Agency</label>
+        <select id="agencyFilter">
+          <option value="all">All Representation</option>
+          <option value="direct">Unlisted / Direct Only</option>
+          <option value="named">Named Agency on File</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div id="banner" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px; margin-bottom:20px;"></div>
+
+  <div class="table-wrap">
+    <div class="head-row">
+      <div>Account (Masked)</div>
+      <div>PW Volume</div>
+      <div>PW Jobs</div>
+      <div>Incumbent Carrier</div>
+      <div>Incumbent Agency</div>
+      <div>X-Date</div>
+      <div>Relative Volume</div>
+    </div>
+    <div id="tableBody">
+      <div class="status-box mono">Connecting to Searsmont Risk ledger…</div>
+    </div>
+  </div>
+
+  <div style="margin-top:20px; font-size:11.5px; color:var(--inkSoft); line-height:1.65;">
+    Entity names, principals, and direct contact numbers are withheld on the public ledger. Click any row to inspect license tenure, latest public works award date, and surety bond details. Data sourced directly from Washington State L&amp;I statutory filings and Public Works contract registries. For exclusive territory feeds or co-broker placement inquiries, contact <span class="mono">desk@searsmontrisk.com</span>.
+  </div>
+</div>
 
 <script>
-// Exact 17 real WA contractor records ($2,000,000 GL, 5+ Public Works)
-const LEADS = [
-  { id: 1, name: "GLOBAL DIVING AND SALVAGE INC", trade: "GENERAL", pw: 371, gl: 2000000, carrier: "Markel American Insurance Comp", xdate: "2027-02-20", bondCo: "United States Fire Insurance Co", bondAmt: 12000, phone: "8437470548", city: "Seattle", state: "WA", paper: "E&S" },
-  { id: 2, name: "STAN'S CONSTRUCTION & SON LLC", trade: "GENERAL", pw: 108, gl: 2000000, carrier: "Richmond National Insurance Co", xdate: "2027-02-23", bondCo: "Suretec Insurance Company", bondAmt: 12000, phone: "5097608383", city: "Moses Lake", state: "WA", paper: "E&S" },
-  { id: 3, name: "FILCO COMPANY INC", trade: "GENERAL", pw: 94, gl: 2000000, carrier: "Westchester Surp Lines Ins Co", xdate: "2027-02-10", bondCo: "Ohio Cas Ins Co", bondAmt: 12000, phone: "2065478347", city: "Seattle", state: "WA", paper: "E&S" },
-  { id: 4, name: "BRIGHTHORIZON LAWNCARE LLC", trade: "GENERAL", pw: 24, gl: 2000000, carrier: "Midvale Indemnity Comp", xdate: "2027-02-22", bondCo: "Western Surety Co", bondAmt: 30000, phone: "2062492312", city: "Kent", state: "WA", paper: "Standard" },
-  { id: 5, name: "CASCADE RADON INC", trade: "GENERAL", pw: 18, gl: 2000000, carrier: "Westchester Surp Lines Ins Co", xdate: "2027-02-05", bondCo: "Western Surety Co", bondAmt: 12000, phone: "5034214813", city: "Portland", state: "OR", paper: "E&S" },
-  { id: 6, name: "STANSELL GLASS INC", trade: "GLAZING/GLASS", pw: 16, gl: 2000000, carrier: "Austin Mutual Ins Co", xdate: "2027-02-07", bondCo: "Contractors Bonding & Insurance Co", bondAmt: 12000, phone: "2538046377", city: "Auburn", state: "WA", paper: "Standard" },
-  { id: 7, name: "JMS Masonry Restoration LLC", trade: "MASONRY", pw: 15, gl: 2000000, carrier: "Southlake Specialty Insurance", xdate: "2027-02-25", bondCo: "Western Surety Co", bondAmt: 6000, phone: "2532389012", city: "Tacoma", state: "WA", paper: "E&S" },
-  { id: 8, name: "EMINENT ROOFING INC", trade: "GENERAL", pw: 13, gl: 2000000, carrier: "Obsidian Specialty Insurance C", xdate: "2027-02-13", bondCo: "Lexon Ins Co", bondAmt: 12000, phone: "5095377640", city: "Richland", state: "WA", paper: "E&S" },
-  { id: 9, name: "THORNWORKS LLC", trade: "GENERAL", pw: 12, gl: 2000000, carrier: "Cincinnati Specialty Underwrit", xdate: "2027-02-22", bondCo: "Lexon Ins Co", bondAmt: 12000, phone: "5097278971", city: "Pasco", state: "WA", paper: "E&S" },
-  { id: 10, name: "CRISP CONSTRUCTION LLC", trade: "GENERAL", pw: 9, gl: 2000000, carrier: "Scottsdale Ins Co", xdate: "2027-02-11", bondCo: "Lexon Ins Co", bondAmt: 12000, phone: "2532555355", city: "Gig Harbor", state: "WA", paper: "E&S" },
-  { id: 11, name: "DP EXCAVATION", trade: "GENERAL", pw: 8, gl: 2000000, carrier: "Cincinnati Ins Co", xdate: "2027-02-11", bondCo: "Western Surety Co", bondAmt: 12000, phone: "2537207790", city: "Graham", state: "WA", paper: "Standard" },
-  { id: 12, name: "PHENOM FLOORING LLC", trade: "Floor Covering and Counter Tops", pw: 7, gl: 2000000, carrier: "Farmers Ins Exchange", xdate: "2027-02-19", bondCo: "Navigators Ins Co", bondAmt: 6000, phone: "5037848998", city: "Tualatin", state: "OR", paper: "Standard" },
-  { id: 13, name: "HEALTHCARE FURNISHINGS LLC", trade: "GENERAL", pw: 7, gl: 2000000, carrier: "Kinsale Insurance Company", xdate: "2027-02-05", bondCo: "Jet Insurance Company", bondAmt: 12000, phone: "5033483969", city: "Portland", state: "OR", paper: "E&S" },
-  { id: 14, name: "FRANK'S FLAG STORE", trade: "FENCING", pw: 6, gl: 2000000, carrier: "Valley Forge Ins Co", xdate: "2027-02-09", bondCo: "Western Surety Co", bondAmt: 15000, phone: "4259563993", city: "Renton", state: "WA", paper: "Standard" },
-  { id: 15, name: "WATERS CONSTRUCTION INC", trade: "GENERAL", pw: 5, gl: 2000000, carrier: "Ohio Security Ins Co", xdate: "2027-02-18", bondCo: "Western Surety Co", bondAmt: 12000, phone: "2063213059", city: "Kenmore", state: "WA", paper: "Standard" },
-  { id: 16, name: "BELLINGHAM MARINE IND INC", trade: "GENERAL", pw: 5, gl: 2000000, carrier: "ASCOT INSURANCE COMPANY", xdate: "2027-02-15", bondCo: "Western Surety Co", bondAmt: 12000, phone: "3606762800", city: "Dixon", state: "CA", paper: "E&S" },
-  { id: 17, name: "BRIVO CORP", trade: "GENERAL", pw: 5, gl: 2000000, carrier: "Admiral Insurance Co", xdate: "2027-02-16", bondCo: "Travelers Casualty & Surety Co of America", bondAmt: 12000, phone: "5097890369", city: "Cheney", state: "WA", paper: "E&S" }
-];
+const SUPABASE_URL = "https://jhisabcjarskgttboyti.supabase.co";
+const SUPABASE_KEY = "sb_publishable_N3I24ZYALl-D7TQnj6MlXg_PQ4faA-4";
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-// App State
-let isUnlocked = false; // Default: Public Teaser (Masked)
+const ES_REGEX = /(specialty|surp|lloyd|admiral|scottsdale|canopius|kinsale|crum|aspen|capitol|clear blue|obsidian|richmond|southlake|markel|ascot)/i;
+
+let ALL_ROWS = [];
 let expandedId = null;
 
-// Helpers
-function formatMoney(n) {
-  return n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+function fmtCompact(n){
+  if(!n || isNaN(n)) return "$0";
+  if(n >= 1e9) return "$" + (n/1e9).toFixed(2) + "B";
+  if(n >= 1e6) return "$" + (n/1e6).toFixed(2) + "M";
+  if(n >= 1e3) return "$" + Math.round(n/1e3) + "K";
+  return "$" + Math.round(n).toLocaleString("en-US");
 }
-
-function formatGL(n) {
-  return "$" + (n / 1000000).toFixed(0) + "M GL";
+function fmtMoney(n){
+  if(!n || isNaN(n)) return "—";
+  return Number(n).toLocaleString("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0});
 }
-
-function formatPhone(raw) {
-  const digits = String(raw || "").replace(/\D/g, "");
-  if (digits.length !== 10) return raw;
-  return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
-}
-
-function daysUntil(dateStr) {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const target = new Date(dateStr + "T00:00:00");
-  const diff = Math.round((target - today) / (1000 * 60 * 60 * 24));
+function isES(carrier){ return ES_REGEX.test(carrier || ""); }
+function daysUntil(dateStr){
+  if(!dateStr) return null;
+  const diff = Math.ceil((new Date(dateStr + "T00:00:00") - new Date()) / 86400000);
   return diff;
 }
-
-function shortTrade(trade) {
-  if (trade === "Floor Covering and Counter Tops") return "FLOORING";
-  return trade;
-}
-
-function showToast(msg) {
-  const t = document.getElementById("toast");
-  t.textContent = msg;
-  t.classList.add("show");
-  clearTimeout(window._toastTimer);
-  window._toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
-}
-
-function copyText(text, label) {
-  const ta = document.createElement("textarea");
-  ta.value = text;
-  ta.style.position = "fixed";
-  ta.style.opacity = "0";
-  document.body.appendChild(ta);
-  ta.select();
-  try {
-    document.execCommand("copy");
-    showToast(label || "Copied to clipboard");
-  } catch (err) {
-    showToast("Copy unavailable in this browser");
-  }
-  document.body.removeChild(ta);
-}
-
-function stampSVG() {
-  return `<svg width="64" height="64" viewBox="0 0 64 64" style="flex-shrink:0;" aria-hidden="true">
+function stampSVG(){
+  return `<svg width="60" height="60" viewBox="0 0 64 64" style="flex-shrink:0;">
     <circle cx="32" cy="32" r="30" fill="none" stroke="var(--gold)" stroke-width="2"/>
     <circle cx="32" cy="32" r="24" fill="none" stroke="var(--gold)" stroke-width="1"/>
-    <path id="stampCirclePath" d="M 32 8 A 24 24 0 1 1 31.9 8" fill="none"/>
-    <text fill="var(--gold)" style="font-family:'IBM Plex Mono',monospace; font-size:6.2px; letter-spacing:1.8px;">
-      <textPath href="#stampCirclePath" startOffset="4%">TOP TARGET • WA RENEWAL •</textPath>
+    <path id="stampPath" d="M 32 8 A 24 24 0 1 1 31.9 8" fill="none"/>
+    <text fill="var(--gold)" style="font-family:'IBM Plex Mono',monospace; font-size:6.2px; letter-spacing:2px;">
+      <textPath href="#stampPath" startOffset="2%">TOP RENEWAL IN WINDOW •</textPath>
     </text>
     <text x="32" y="36" text-anchor="middle" fill="var(--gold)" style="font-family:'Fraunces',serif; font-size:13px; font-weight:600;">№1</text>
   </svg>`;
 }
 
-function getFilteredLeads() {
-  const minPw = Number(document.getElementById("pwSlider").value);
-  const paper = document.getElementById("paperSelect").value;
-  const trade = document.getElementById("tradeSelect").value;
-  const domicile = document.getElementById("domicileSelect").value;
-
-  return LEADS
-    .filter(l => l.pw >= minPw)
-    .filter(l => paper === "ALL" || l.paper === paper)
-    .filter(l => trade === "ALL" || l.trade === trade)
-    .filter(l => {
-      if (domicile === "WA") return l.state === "WA";
-      if (domicile === "OOS") return l.state !== "WA";
-      return true;
-    })
-    .sort((a, b) => b.pw - a.pw || a.xdate.localeCompare(b.xdate));
+function populateTrades(rows){
+  const sel = document.getElementById("tradeFilter");
+  const trades = [...new Set(rows.map(r => (r.specialty_description || "GENERAL").trim()))].sort();
+  trades.forEach(t => {
+    const o = document.createElement("option");
+    o.value = t; o.textContent = t;
+    sel.appendChild(o);
+  });
 }
 
-function exportCSV() {
-  if (!isUnlocked) return;
-  const rows = getFilteredLeads();
-  const headers = [
-    "Rank", "Business Name", "Specialty", "Public Works Count", "GL Limit",
-    "Carrier Paper", "Incumbent Carrier", "Expiration Date", "Bond Company",
-    "Bond Amount", "Phone", "City", "State"
-  ];
-  const csvLines = [
-    headers.join(","),
-    ...rows.map((r, i) => [
-      i + 1,
-      `"${r.name.replace(/"/g, '""')}"`,
-      `"${r.trade}"`,
-      r.pw,
-      r.gl,
-      r.paper,
-      `"${r.carrier}"`,
-      r.xdate,
-      `"${r.bondCo}"`,
-      r.bondAmt,
-      `"${formatPhone(r.phone)}"`,
-      `"${r.city}"`,
-      r.state
-    ].join(","))
-  ];
-  const blob = new Blob([csvLines.join("\n")], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `ledgerline_wa_renewals_${rows.length}_leads.csv`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-  showToast(`Exported ${rows.length} unlocked leads to CSV`);
+function getFiltered(){
+  const minVol = Number(document.getElementById("minVol").value);
+  const paper = document.getElementById("paperFilter").value;
+  const trade = document.getElementById("tradeFilter").value;
+  const agency = document.getElementById("agencyFilter").value;
+
+  return ALL_ROWS.filter(r => {
+    const vol = Number(r.public_works_total_volume || 0);
+    if(vol < minVol) return false;
+    const es = isES(r.insurance_carrier);
+    if(paper === "es" && !es) return false;
+    if(paper === "admitted" && es) return false;
+    const tr = (r.specialty_description || "GENERAL").trim();
+    if(trade !== "all" && tr !== trade) return false;
+    const hasAgency = Boolean(r.insurance_agency && r.insurance_agency.trim());
+    if(agency === "direct" && hasAgency) return false;
+    if(agency === "named" && !hasAgency) return false;
+    return true;
+  });
 }
 
-function openAccessModal(lead) {
-  const modal = document.getElementById("accessModal");
-  const ctx = document.getElementById("modalContext");
-  if (lead) {
-    ctx.textContent = `Request broker access to unlock the entity name, direct phone, and incumbent agency for this ${lead.city}, ${lead.state} ${shortTrade(lead.trade)} contractor (${lead.pw} public works jobs, ${lead.carrier}).`;
-  } else {
-    ctx.textContent = "Unlock full entity names, direct phone numbers, WAOIC incumbent agency records, and weekly CSV exports for Washington commercial renewals.";
-  }
-  modal.classList.add("open");
-  modal.setAttribute("aria-hidden", "false");
-}
+function render(){
+  const minVol = Number(document.getElementById("minVol").value);
+  document.getElementById("minVolOut").textContent = fmtCompact(minVol) + "+";
 
-function closeAccessModal() {
-  const modal = document.getElementById("accessModal");
-  modal.classList.remove("open");
-  modal.setAttribute("aria-hidden", "true");
-}
+  const rows = getFiltered();
+  const totalVol = rows.reduce((s,r)=> s + Number(r.public_works_total_volume || 0), 0);
+  const esCount = rows.filter(r => isES(r.insurance_carrier)).length;
+  const vols = rows.map(r => Number(r.public_works_total_volume || 0)).sort((a,b)=>a-b);
+  const medVol = vols.length ? vols[Math.floor(vols.length/2)] : 0;
+  const maxVol = rows.length ? Math.max(...vols) : 1;
 
-function render() {
-  const minPw = Number(document.getElementById("pwSlider").value);
-  document.getElementById("pwOut").textContent = `${minPw}+ jobs`;
+  document.getElementById("kpiCount").textContent = rows.length.toLocaleString();
+  document.getElementById("kpiVol").textContent = fmtCompact(totalVol);
+  document.getElementById("kpiEs").textContent = esCount.toLocaleString();
+  document.getElementById("kpiMed").textContent = fmtCompact(medVol);
 
-  // Update Mode Toggle buttons & Export button
-  const btnPublic = document.getElementById("btnPublic");
-  const btnUnlocked = document.getElementById("btnUnlocked");
-  const exportBtn = document.getElementById("exportBtn");
-  const exportSub = document.getElementById("exportSub");
-
-  btnPublic.className = "mode-btn" + (!isUnlocked ? " active-public" : "");
-  btnUnlocked.className = "mode-btn" + (isUnlocked ? " active-unlocked" : "");
-
-  const rows = getFilteredLeads();
-  document.getElementById("kpiStrip").innerHTML =
-    `5,831 active renewals tracked &bull; 203 heavy public works (5+) &bull; Showing <strong>${rows.length}</strong> matching`;
-
-  if (isUnlocked && rows.length > 0) {
-    exportBtn.disabled = false;
-    exportBtn.title = "Download filtered leads as CSV";
-    exportSub.textContent = `(${rows.length} rows)`;
-  } else {
-    exportBtn.disabled = true;
-    exportBtn.title = isUnlocked ? "No rows to export" : "Broker Access Required";
-    exportSub.textContent = isUnlocked ? "(0 rows)" : "(Broker Access Required)";
-  }
-
-  // Render Top Highlight Banner
-  const banner = document.getElementById("bannerContent");
-  if (rows.length === 0) {
-    banner.innerHTML = `
-      <div>
-        <div class="disp" style="font-size: 18px; font-weight: 600;">No renewals match the current underwriting filter</div>
-        <div style="font-size: 13px; color: var(--inkSoft); margin-top: 2px;">Lower the minimum public works threshold or widen carrier/domicile criteria.</div>
-      </div>`;
-  } else {
-    const top = rows[0];
-    const headline = isUnlocked
-      ? `${top.name} leads this renewal window`
-      : `Commercial ${shortTrade(top.trade)} Contractor — ${top.city}, ${top.state} (#1 in Window) — Unlock to view entity`;
-    banner.innerHTML = `
-      ${stampSVG()}
-      <div>
-        <div class="disp" style="font-size: 18px; font-weight: 600;">${headline}</div>
-        <div style="font-size: 13px; color: var(--inkSoft); margin-top: 3px;">
-          <span class="mono" style="color: var(--ink); font-weight: 500;">${top.pw} public works jobs</span>
-          &bull; ${top.carrier} &bull; <span class="mono">${formatGL(top.gl)}</span> &bull; Exp. <span class="mono">${top.xdate}</span>
-        </div>
-      </div>`;
-  }
-
-  // Render Table Rows
+  const banner = document.getElementById("banner");
   const body = document.getElementById("tableBody");
   body.innerHTML = "";
 
-  if (rows.length === 0) {
-    body.innerHTML = `<div class="empty-state">No matching WA commercial renewals found for these filters.</div>`;
+  if(!rows.length){
+    banner.innerHTML = "";
+    body.innerHTML = `<div class="status-box">No accounts match the current filter criteria. Lower the minimum Public Works volume or widen your filters.</div>`;
     return;
   }
 
-  const maxPw = Math.max(...rows.map(r => r.pw), 1);
+  const top = rows[0];
+  banner.innerHTML = `
+    <div style="display:flex; align-items:center; gap:16px;">
+      ${stampSVG()}
+      <div>
+        <div class="disp" style="font-size:18px; font-weight:600;">${top.ledger_id} &mdash; ${(top.city || "WA").toUpperCase()} ${(top.specialty_description || "GENERAL").toUpperCase()}</div>
+        <div style="font-size:13px; color:var(--inkSoft); margin-top:2px;">
+          <span class="mono">${fmtCompact(top.public_works_total_volume)}</span> across ${top.public_works_count || 0} public works awards &bull; ${top.insurance_carrier || "Carrier on file"} &bull; Exp. <span class="mono">${top.insurance_expiration_date || "—"}</span>
+        </div>
+      </div>
+    </div>
+  `;
 
   rows.forEach((r, idx) => {
     const rank = idx + 1;
-    const days = daysUntil(r.xdate);
-    const daysLabel = days >= 0 ? `${days}d` : `${Math.abs(days)}d ago`;
-    const barPct = Math.max(6, Math.round((r.pw / maxPw) * 100));
-
-    const accountHtml = isUnlocked
-      ? `<span style="font-weight: 500; font-size: 13.5px;">${r.name}</span>`
-      : `<span class="locked-pill">LOCKED &mdash; ${r.city.toUpperCase()} ${shortTrade(r.trade)}</span>`;
-
-    const flagsHtml = [
-      r.paper === "E&S" ? `<span class="flag-es">E&amp;S PAPER</span>` : "",
-      r.state !== "WA" ? `<span class="flag-oos">${r.state} DOMICILE</span>` : ""
-    ].join("");
+    const es = isES(r.insurance_carrier);
+    const dLeft = daysUntil(r.insurance_expiration_date);
+    const hasAgency = Boolean(r.insurance_agency && r.insurance_agency.trim());
+    const pct = Math.max(4, Math.min(100, (Math.log10(Number(r.public_works_total_volume || 1)) / Math.log10(maxVol || 10)) * 100));
 
     const rowEl = document.createElement("div");
-    rowEl.className = "row row-hover";
+    rowEl.className = "row";
     rowEl.style.background = rank === 1 ? "var(--goldPale)" : "transparent";
     rowEl.innerHTML = `
-      <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-        <span class="mono" style="font-size: 11px; color: var(--inkSoft); width: 18px;">${rank}</span>
-        ${accountHtml}
-        ${flagsHtml}
-      </div>
-      <div style="font-size: 12.5px; color: var(--inkSoft);">${shortTrade(r.trade)}</div>
-      <div class="mono" style="font-size: 13px; font-weight: 500;">${r.pw}</div>
-      <div class="mono" style="font-size: 12.5px;">${formatGL(r.gl)}</div>
-      <div style="font-size: 12.5px; color: var(--ink);">${r.carrier}</div>
-      <div class="mono" style="font-size: 12px;">
-        <div>${r.xdate}</div>
-        <div style="font-size: 10.5px; color: var(--inkSoft);">${daysLabel}</div>
-      </div>
       <div>
-        <div class="bar-bg">
-          <div class="bar-fill" style="width: ${barPct}%; background: ${rank === 1 ? "var(--gold)" : "var(--green)"};"></div>
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <span class="mono" style="font-size:11px; color:var(--inkSoft); width:22px;">${rank}</span>
+          <span class="pill pill-lock">${r.ledger_id} &bull; ${(r.city || "WA").toUpperCase()}</span>
+          ${es ? `<span class="pill pill-es">E&amp;S</span>` : ""}
+          ${!hasAgency ? `<span class="pill pill-direct">UNLISTED</span>` : ""}
         </div>
+        <div style="font-size:11.5px; color:var(--inkSoft); margin-left:30px; margin-top:4px;">${r.specialty_description || "GENERAL"} &bull; ${fmtCompact(r.insurance_amount)} GL</div>
       </div>
+      <div class="mono" style="font-size:13px; font-weight:600;">${fmtCompact(r.public_works_total_volume)}</div>
+      <div class="mono" style="font-size:13px;">${(r.public_works_count || 0).toLocaleString()}</div>
+      <div style="font-size:12.5px;">${r.insurance_carrier || "—"}</div>
+      <div style="font-size:12px; color:${hasAgency ? "var(--ink)" : "var(--greenDark)"};">${hasAgency ? r.insurance_agency : "Unlisted / Direct"}</div>
+      <div>
+        <div class="mono" style="font-size:12.5px;">${r.insurance_expiration_date || "—"}</div>
+        <div class="mono" style="font-size:10.5px; color:var(--inkSoft);">${dLeft !== null ? dLeft + "d" : ""}</div>
+      </div>
+      <div><div class="bar-bg"><div class="bar-fill" style="width:${pct}%; background:${rank===1 ? "var(--gold)" : "var(--green)"};"></div></div></div>
     `;
-
     rowEl.addEventListener("click", () => {
-      expandedId = expandedId === r.id ? null : r.id;
+      expandedId = expandedId === r.ledger_id ? null : r.ledger_id;
       render();
     });
     body.appendChild(rowEl);
 
-    if (expandedId === r.id) {
-      const detail = document.createElement("div");
-      detail.className = "detail";
-
-      const phoneDisplay = isUnlocked
-        ? `<span class="mono">${formatPhone(r.phone)}</span>`
-        : `<span class="mono" style="color: var(--inkSoft);">(&bull;&bull;&bull;) &bull;&bull;&bull;-&bull;&bull;&bull;&bull; <span style="font-size:10.5px;">[Request Access]</span></span>`;
-
-      const actionBtnId = `act-${r.id}`;
-      const actionHtml = isUnlocked
-        ? `<button type="button" id="${actionBtnId}" class="btn-action btn-action-secondary">Copy Phone / Lead Summary</button>`
-        : `<button type="button" id="${actionBtnId}" class="btn-action">Request Broker Access</button>`;
-
-      detail.innerHTML = `
-        <div>
-          <div class="detail-label">Surety / Bond Company</div>
-          <div class="detail-val">${r.bondCo}</div>
-        </div>
-        <div>
-          <div class="detail-label">Bond Amount</div>
-          <div class="detail-val mono">${formatMoney(r.bondAmt)}</div>
-        </div>
-        <div>
-          <div class="detail-label">Phone Number</div>
-          <div class="detail-val">${phoneDisplay}</div>
-        </div>
-        <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 8px;">
-          <div>
-            <div class="detail-label">Domicile</div>
-            <div class="detail-val">${r.city}, ${r.state}</div>
-          </div>
-          ${actionHtml}
-        </div>
+    if(expandedId === r.ledger_id){
+      const det = document.createElement("div");
+      det.className = "detail";
+      det.innerHTML = `
+        <div><div style="color:var(--inkSoft); margin-bottom:3px;">Licensed Since</div><div class="mono" style="font-weight:500;">${r.license_effective_date || "—"}</div></div>
+        <div><div style="color:var(--inkSoft); margin-bottom:3px;">Latest PW Award</div><div class="mono" style="font-weight:500;">${r.last_award_date || "—"}</div></div>
+        <div><div style="color:var(--inkSoft); margin-bottom:3px;">Surety Bond</div><div style="font-weight:500;">${r.bond_company || "—"} (${fmtMoney(r.bond_amount)})</div></div>
+        <div><div style="color:var(--inkSoft); margin-bottom:3px;">Entity &amp; Principal</div><div><a href="mailto:desk@searsmontrisk.com?subject=Dossier%20Request%20${r.ledger_id}" style="color:var(--greenDark); font-weight:600;">Request ${r.ledger_id} Dossier &rarr;</a></div></div>
       `;
-      body.appendChild(detail);
-
-      document.getElementById(actionBtnId).addEventListener("click", (e) => {
-        e.stopPropagation();
-        if (isUnlocked) {
-          const summary = `${r.name} | ${r.city}, ${r.state} | ${r.trade} | ${r.pw} PW Jobs | ${formatGL(r.gl)} (${r.carrier}, Exp ${r.xdate}) | Bond: ${r.bondCo} (${formatMoney(r.bondAmt)}) | Tel: ${formatPhone(r.phone)}`;
-          copyText(summary, "Copied lead summary to clipboard");
-        } else {
-          openAccessModal(r);
-        }
-      });
+      body.appendChild(det);
     }
   });
 }
 
-// Event Listeners
-document.getElementById("btnPublic").addEventListener("click", () => {
-  isUnlocked = false;
-  render();
-});
+async function init(){
+  const { data, error } = await sb
+    .from("wa_public_teaser")
+    .select("*")
+    .order("public_works_total_volume", { ascending: false })
+    .limit(100);
 
-document.getElementById("btnUnlocked").addEventListener("click", () => {
-  isUnlocked = true;
+  if(error){
+    document.getElementById("tableBody").innerHTML = `<div class="status-box mono" style="color:var(--red);">Unable to load ledger: ${error.message}</div>`;
+    return;
+  }
+  ALL_ROWS = data || [];
+  populateTrades(ALL_ROWS);
   render();
-});
+}
 
-["pwSlider", "paperSelect", "tradeSelect", "domicileSelect"].forEach(id => {
+["minVol","paperFilter","tradeFilter","agencyFilter"].forEach(id => {
   document.getElementById(id).addEventListener("input", render);
   document.getElementById(id).addEventListener("change", render);
 });
 
-document.getElementById("exportBtn").addEventListener("click", exportCSV);
-document.getElementById("closeModalBtn").addEventListener("click", closeAccessModal);
-document.getElementById("cancelModalBtn").addEventListener("click", closeAccessModal);
-document.getElementById("accessModal").addEventListener("click", (e) => {
-  if (e.target.id === "accessModal") closeAccessModal();
-});
-
-document.getElementById("accessForm").addEventListener("submit", (e) => {
-  e.preventDefault();
-  closeAccessModal();
-  document.getElementById("accessForm").reset();
-  showToast("Access request noted — we'll follow up shortly.");
-});
-
-// Initial render
-render();
+init();
 </script>
 </body>
 </html>
