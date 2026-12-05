@@ -1,4 +1,5 @@
 import os
+import re
 import time
 import requests
 from datetime import datetime, timedelta
@@ -34,6 +35,19 @@ def parse_num(val):
         return float(val) if val not in (None, "") else None
     except (ValueError, TypeError):
         return None
+
+
+def norm_phone(val):
+    digits = "".join(c for c in str(val or "") if c.isdigit())
+    return digits[-10:] if len(digits) >= 10 else ""
+
+
+def norm_name(val):
+    s = re.sub(r"[^A-Z0-9 ]", "", str(val or "").upper())
+    for suffix in (" LLC", " INC", " CORP", " CO", " LTD", " LP", " LLP"):
+        if s.endswith(suffix):
+            s = s[: -len(suffix)].strip()
+    return " ".join(s.split())
 
 
 # 2. Calculate 90 to 120 days from today (complex/E&S renewal window)
@@ -85,55 +99,107 @@ for i in range(0, len(lic_list), 100):
     in_clause = ",".join(f"'{x}'" for x in chunk)
     for b in fetch_socrata(
         "https://data.wa.gov/resource/bzff-4fmt.json",
-        {"$where": f"contractorlicensenumber in ({in_clause})", "$limit": 1000},
+        {"$where": f"contractorlicensenumber in ({in_clause}) AND canceldate IS NULL", "$limit": 1000},
     ):
         bond_by_lic[b.get("contractorlicensenumber")] = b
 
-# 6. Endpoint 4: PUBLIC WORKS (joined by UBI)
-ubi_by_lic = {}
-for lic, gen in gen_by_lic.items():
-    raw_ubi = str(gen.get("ubi") or "").strip()
-    digits = "".join(c for c in raw_ubi if c.isdigit())
-    if digits:
-        ubi_by_lic[lic] = str(int(digits))
-
-ubi_list = list(set(ubi_by_lic.values()))
+# 6. Endpoint 4: PUBLIC WORKS (job count, total dollar volume, last award date)
 pw_stats = {}
-print(f"Aggregating Public Works contract volume for {len(ubi_list)} UBIs...")
-for i in range(0, len(ubi_list), 50):
-    chunk = ubi_list[i:i + 50]
-    in_clause = ",".join(chunk)
+print("Aggregating Public Works contract volume...")
+for i in range(0, len(lic_list), 50):
+    chunk = lic_list[i:i + 50]
+    in_clause = ",".join(f"'{x}'" for x in chunk)
     pw_rows = fetch_socrata(
         "https://data.wa.gov/resource/qp8s-a5uf.json",
         {
-            "$select": "prime_contractor_ubi, count(*) as pw_count, sum(contract_total_amt) as pw_vol, max(award_date) as last_award",
-            "$where": f"prime_contractor_ubi in ({in_clause})",
-            "$group": "prime_contractor_ubi",
+            "$select": "contractorlicensenumber, count(*) as pw_count, sum(awardamount) as pw_vol, max(awarddate) as last_award",
+            "$where": f"contractorlicensenumber in ({in_clause})",
+            "$group": "contractorlicensenumber",
             "$limit": 1000,
         },
     )
     for p in pw_rows:
-        u = p.get("prime_contractor_ubi")
-        if u is not None:
-            pw_stats[str(int(float(u)))] = {
+        lic = p.get("contractorlicensenumber")
+        if lic:
+            pw_stats[lic] = {
                 "count": int(float(p.get("pw_count") or 0)),
                 "volume": float(p.get("pw_vol") or 0),
                 "last_award": parse_date(p.get("last_award")),
             }
 
+# 6B. Endpoint 5: FMCSA / USDOT COMPANY CENSUS (Active WA Fleets)
+dot_by_phone = {}
+dot_by_name_zip = {}
+try:
+    print("Fetching active WA fleets from FMCSA Company Census...")
+    dot_rows = fetch_socrata(
+        "https://data.transportation.gov/resource/az4n-8mr2.json",
+        {
+            "$select": "dot_number,legal_name,dba_name,phy_zip,telephone,power_units,total_drivers,crgo_bldgmat,crgo_machlrg,crgo_construct",
+            "$where": "phy_state = 'WA' AND power_units > '0'",
+            "$limit": 50000,
+        },
+    )
+    for d in dot_rows:
+        try:
+            units = int(float(d.get("power_units") or 0))
+        except (ValueError, TypeError):
+            units = 0
+        if units < 1:
+            continue
+
+        ph = norm_phone(d.get("telephone"))
+        if ph and (ph not in dot_by_phone or units > int(float(dot_by_phone[ph].get("power_units") or 0))):
+            dot_by_phone[ph] = d
+
+        z5 = str(d.get("phy_zip") or "").strip()[:5]
+        for raw_n in (d.get("legal_name"), d.get("dba_name")):
+            nn = norm_name(raw_n)
+            if nn and z5:
+                key = f"{nn}|{z5}"
+                if key not in dot_by_name_zip or units > int(float(dot_by_name_zip[key].get("power_units") or 0)):
+                    dot_by_name_zip[key] = d
+
+    print(f"Indexed {len(dot_rows)} active WA USDOT carriers.")
+except Exception as e:
+    print(f"Warning: FMCSA enrichment skipped due to API error ({e}). Continuing with WA data...")
+
 # 7. Merge and map fields to Supabase
 rows = []
+fleet_matches = 0
 for lic, ins in ins_by_lic.items():
     gen = gen_by_lic.get(lic, {})
     bond = bond_by_lic.get(lic, {})
-    pw = pw_stats.get(ubi_by_lic.get(lic), {"count": 0, "volume": 0.0, "last_award": None})
+    pw = pw_stats.get(lic, {"count": 0, "volume": 0.0, "last_award": None})
 
     ins_amt = parse_num(ins.get("insuranceamt"))
     tier = "LARGE ($2M+ GL)" if ins_amt and ins_amt >= 2000000 else "MID-MARKET ($1M GL)"
 
+    # Match FMCSA fleet by 10-digit phone or normalized business name + 5-digit ZIP
+    biz_name = ins.get("businessname") or gen.get("businessname")
+    c_phone = norm_phone(gen.get("phonenumber"))
+    c_zip = str(gen.get("zip") or "").strip()[:5]
+    c_name = norm_name(biz_name)
+    dot_hit = dot_by_phone.get(c_phone) or dot_by_name_zip.get(f"{c_name}|{c_zip}")
+
+    usdot_num = str(dot_hit.get("dot_number")) if dot_hit else None
+    power_units = int(float(dot_hit.get("power_units") or 0)) if dot_hit else 0
+    total_drivers = int(float(dot_hit.get("total_drivers") or 0)) if dot_hit else 0
+
+    cargo_tags = []
+    if dot_hit:
+        fleet_matches += 1
+        if dot_hit.get("crgo_construct") == "X":
+            cargo_tags.append("Construction")
+        if dot_hit.get("crgo_machlrg") == "X":
+            cargo_tags.append("Heavy Machinery")
+        if dot_hit.get("crgo_bldgmat") == "X":
+            cargo_tags.append("Building Materials")
+    fleet_cargo = ", ".join(cargo_tags) if cargo_tags else None
+
     rows.append({
         "contractor_license_number": lic,
-        "business_name": ins.get("businessname") or gen.get("businessname"),
+        "business_name": biz_name,
         "principal_name": gen.get("primaryprincipalname"),
         "specialty_code": gen.get("specialtycode1"),
         "specialty_description": gen.get("specialtycode1desc"),
@@ -155,7 +221,13 @@ for lic, ins in ins_by_lic.items():
         "public_works_total_volume": pw["volume"],
         "last_award_date": pw["last_award"],
         "target_tier": tier,
+        "usdot_number": usdot_num,
+        "power_units": power_units,
+        "total_drivers": total_drivers,
+        "fleet_cargo": fleet_cargo,
     })
+
+print(f"Matched {fleet_matches} contractors with active USDOT/FMCSA fleets.")
 
 # 8. Upsert into Supabase in batches of 500
 print(f"Upserting {len(rows)} enriched leads into Supabase...")
