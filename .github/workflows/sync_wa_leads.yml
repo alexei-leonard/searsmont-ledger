@@ -1,0 +1,29 @@
+name: Sync WA Contractor Leads
+
+on:
+  schedule:
+    # Runs every Monday and Thursday at 6:00 AM PST (14:00 UTC)
+    - cron: '0 14 * * 1,4'
+  workflow_dispatch: # Lets you trigger a manual test run anytime
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run WA L&I sync script
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: python sync_wa_leads.py
