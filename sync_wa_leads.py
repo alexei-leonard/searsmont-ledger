@@ -99,7 +99,7 @@ for i in range(0, len(lic_list), 100):
     in_clause = ",".join(f"'{x}'" for x in chunk)
     for b in fetch_socrata(
         "https://data.wa.gov/resource/bzff-4fmt.json",
-        {"$where": f"contractorlicensenumber in ({in_clause}) AND canceldate IS NULL", "$limit": 1000},
+        {"$where": f"contractorlicensenumber in ({in_clause})", "$limit": 1000},
     ):
         bond_by_lic[b.get("contractorlicensenumber")] = b
 
