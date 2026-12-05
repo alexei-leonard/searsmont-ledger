@@ -29,11 +29,11 @@
   .kpi-val{font-family:'IBM Plex Mono',monospace; font-size:20px; font-weight:500; color:var(--ink);}
   .kpi-sub{font-size:10.5px; color:var(--inkSoft); margin-top:4px;}
   .card{background:#fff; border:1px solid var(--rule); border-radius:4px; padding:22px 26px; margin-bottom:24px;}
-  .ticket-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:20px;}
+  .ticket-grid{display:grid; grid-template-columns:repeat(5,1fr); gap:16px;}
   .btn{display:inline-flex; align-items:center; gap:8px; padding:9px 16px; border-radius:3px; font-size:12px; font-weight:500; cursor:pointer; text-decoration:none; border:1px solid var(--greenDark); background:var(--green); color:#fff; transition:background .15s;}
   .btn:hover{background:var(--greenDark);}
   .table-wrap{border:1px solid var(--rule); border-radius:4px; overflow:hidden; background:#fff; overflow-x:auto;}
-  .head-row, .row{display:grid; grid-template-columns:2.1fr 1.1fr 1.1fr 1.6fr 1.4fr 0.9fr 1.2fr; min-width:920px; padding:14px 20px; align-items:center; gap:12px;}
+  .head-row, .row{display:grid; grid-template-columns:2.2fr 1.05fr 0.95fr 1.55fr 1.35fr 0.9fr 1.15fr; min-width:940px; padding:14px 20px; align-items:center; gap:12px;}
   .head-row{background:var(--greenPale); font-size:10.5px; letter-spacing:.07em; text-transform:uppercase; color:var(--greenDark); font-weight:600;}
   .row{border-top:1px solid var(--rule); cursor:pointer; transition:background .12s;}
   .row:hover{background:var(--paperDark);}
@@ -41,12 +41,13 @@
   .pill-es{color:var(--red); background:var(--redPale);}
   .pill-lock{color:var(--inkSoft); background:var(--paperDark); border:1px dashed var(--rule);}
   .pill-direct{color:var(--greenDark); background:var(--greenPale);}
-  .detail{min-width:920px; padding:16px 24px 20px 44px; border-top:1px solid var(--rule); background:var(--paper); display:grid; grid-template-columns:repeat(4,1fr); gap:18px; font-size:12px;}
+  .pill-fleet{color:#7A5318; background:var(--goldPale); border:1px solid #DEC496;}
+  .detail{min-width:940px; padding:16px 24px 20px 44px; border-top:1px solid var(--rule); background:var(--paper); display:grid; grid-template-columns:repeat(5,1fr); gap:16px; font-size:12px;}
   .bar-bg{background:var(--paperDark); height:6px; border-radius:3px; overflow:hidden;}
   .bar-fill{height:100%;}
   .status-box{padding:48px 24px; text-align:center; color:var(--inkSoft); font-size:13px;}
   @media (max-width:1020px){
-    .kpi-strip{grid-template-columns:repeat(3,1fr);}
+    .kpi-strip, .ticket-grid{grid-template-columns:repeat(3,1fr);}
   }
   @media (max-width:900px){
     .ticket-grid{grid-template-columns:1fr 1fr;}
@@ -98,7 +99,7 @@
     <div class="kpi">
       <div class="kpi-label">Est. Annual Premium</div>
       <div class="kpi-val" id="kpiPrem">—</div>
-      <div class="kpi-sub">Conservative commercial est.</div>
+      <div class="kpi-sub">GL + Commercial Auto est.</div>
     </div>
     <div class="kpi kpi-accent">
       <div class="kpi-label" style="color:var(--greenDark);">Est. Commission Pool</div>
@@ -140,6 +141,15 @@
           <option value="named">Named Agency on File</option>
         </select>
       </div>
+      <div>
+        <label style="font-size:12px; color:var(--inkSoft); display:block; margin-bottom:6px;">USDOT Commercial Fleet</label>
+        <select id="fleetFilter">
+          <option value="all">All Accounts</option>
+          <option value="any">Active USDOT Fleet (1+ Units)</option>
+          <option value="heavy">Heavy Fleet (5+ Power Units)</option>
+          <option value="cargo">Construction / Heavy Mach. Cargo</option>
+        </select>
+      </div>
     </div>
   </div>
 
@@ -161,7 +171,7 @@
   </div>
 
   <div style="margin-top:20px; font-size:11.5px; color:var(--inkSoft); line-height:1.65;">
-    Entity names, principals, and direct contact numbers are withheld on the public ledger. Click any row to inspect license tenure, latest public works award date, and surety bond details. Estimated premium and commission pools are conservative commercial package models based on contractor volume tiers and carrier class. Data sourced directly from Washington State L&amp;I statutory filings and Public Works contract registries. For exclusive territory feeds or co-broker placement inquiries, contact <span class="mono">desk@searsmontrisk.com</span>.
+    Entity names, principals, USDOT numbers, and direct contact numbers are withheld on the public ledger. Click any row to inspect license tenure, latest public works award date, commercial fleet exposure, and surety bond details. Estimated premium and commission pools are conservative multi-line models incorporating contractor volume tiers, carrier class, and FMCSA power unit counts. Data sourced from Washington State L&amp;I statutory filings, Public Works contract registries, and USDOT/FMCSA census records. For exclusive territory feeds or co-broker placement inquiries, contact <span class="mono">desk@searsmontrisk.com</span>.
   </div>
 </div>
 
@@ -189,10 +199,12 @@ function fmtMoney(n){
 function isES(carrier){ return ES_REGEX.test(carrier || ""); }
 function estAnnualPrem(r){
   const v = Number(r.public_works_total_volume || 0);
+  const units = Number(r.power_units || 0);
   let base = 20000;
   if(v >= 25000000) base = 125000;
   else if(v >= 10000000) base = 75000;
   else if(v >= 3000000) base = 40000;
+  base += units * 3800;
   if(isES(r.insurance_carrier)) base *= 1.15;
   return base;
 }
@@ -227,6 +239,7 @@ function getFiltered(){
   const paper = document.getElementById("paperFilter").value;
   const trade = document.getElementById("tradeFilter").value;
   const agency = document.getElementById("agencyFilter").value;
+  const fleet = document.getElementById("fleetFilter").value;
 
   return ALL_ROWS.filter(r => {
     const vol = Number(r.public_works_total_volume || 0);
@@ -239,6 +252,10 @@ function getFiltered(){
     const hasAgency = Boolean(r.insurance_agency && r.insurance_agency.trim());
     if(agency === "direct" && hasAgency) return false;
     if(agency === "named" && !hasAgency) return false;
+    const units = Number(r.power_units || 0);
+    if(fleet === "any" && units < 1) return false;
+    if(fleet === "heavy" && units < 5) return false;
+    if(fleet === "cargo" && !(r.fleet_cargo && r.fleet_cargo.trim())) return false;
     return true;
   });
 }
@@ -272,13 +289,14 @@ function render(){
   }
 
   const top = rows[0];
+  const topUnits = Number(top.power_units || 0);
   banner.innerHTML = `
     <div style="display:flex; align-items:center; gap:16px;">
       ${stampSVG()}
       <div>
         <div class="disp" style="font-size:18px; font-weight:600;">${top.ledger_id} &mdash; ${(top.city || "WA").toUpperCase()} ${(top.specialty_description || "GENERAL").toUpperCase()}</div>
         <div style="font-size:13px; color:var(--inkSoft); margin-top:2px;">
-          <span class="mono">${fmtCompact(top.public_works_total_volume)}</span> across ${top.public_works_count || 0} public works awards &bull; ${top.insurance_carrier || "Carrier on file"} &bull; Exp. <span class="mono">${top.insurance_expiration_date || "—"}</span>
+          <span class="mono">${fmtCompact(top.public_works_total_volume)}</span> across ${top.public_works_count || 0} public works awards${topUnits > 0 ? ` &bull; <span class="mono">${topUnits} USDOT power units</span>` : ""} &bull; ${top.insurance_carrier || "Carrier on file"} &bull; Exp. <span class="mono">${top.insurance_expiration_date || "—"}</span>
         </div>
       </div>
     </div>
@@ -289,6 +307,8 @@ function render(){
     const es = isES(r.insurance_carrier);
     const dLeft = daysUntil(r.insurance_expiration_date);
     const hasAgency = Boolean(r.insurance_agency && r.insurance_agency.trim());
+    const units = Number(r.power_units || 0);
+    const drivers = Number(r.total_drivers || 0);
     const pct = Math.max(4, Math.min(100, (Math.log10(Number(r.public_works_total_volume || 1)) / Math.log10(maxVol || 10)) * 100));
 
     const rowEl = document.createElement("div");
@@ -296,11 +316,12 @@ function render(){
     rowEl.style.background = rank === 1 ? "var(--goldPale)" : "transparent";
     rowEl.innerHTML = `
       <div>
-        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
           <span class="mono" style="font-size:11px; color:var(--inkSoft); width:22px;">${rank}</span>
           <span class="pill pill-lock">${r.ledger_id} &bull; ${(r.city || "WA").toUpperCase()}</span>
           ${es ? `<span class="pill pill-es">E&amp;S</span>` : ""}
           ${!hasAgency ? `<span class="pill pill-direct">UNLISTED</span>` : ""}
+          ${units > 0 ? `<span class="pill pill-fleet">FLEET &bull; ${units}U</span>` : ""}
         </div>
         <div style="font-size:11.5px; color:var(--inkSoft); margin-left:30px; margin-top:4px;">${r.specialty_description || "GENERAL"} &bull; ${fmtCompact(r.insurance_amount)} GL</div>
       </div>
@@ -321,12 +342,16 @@ function render(){
     body.appendChild(rowEl);
 
     if(expandedId === r.ledger_id){
+      const fleetText = units > 0
+        ? `${units} Power Unit${units === 1 ? "" : "s"} / ${drivers} Driver${drivers === 1 ? "" : "s"}${r.fleet_cargo ? ` (${r.fleet_cargo})` : ""}`
+        : "No active USDOT fleet";
       const det = document.createElement("div");
       det.className = "detail";
       det.innerHTML = `
         <div><div style="color:var(--inkSoft); margin-bottom:3px;">Licensed Since</div><div class="mono" style="font-weight:500;">${r.license_effective_date || "—"}</div></div>
         <div><div style="color:var(--inkSoft); margin-bottom:3px;">Latest PW Award</div><div class="mono" style="font-weight:500;">${r.last_award_date || "—"}</div></div>
         <div><div style="color:var(--inkSoft); margin-bottom:3px;">Surety Bond</div><div style="font-weight:500;">${r.bond_company || "—"} (${fmtMoney(r.bond_amount)})</div></div>
+        <div><div style="color:var(--inkSoft); margin-bottom:3px;">USDOT Fleet &amp; Cargo</div><div style="font-weight:500;">${fleetText}</div></div>
         <div><div style="color:var(--inkSoft); margin-bottom:3px;">Entity &amp; Principal</div><div><a href="mailto:desk@searsmontrisk.com?subject=Dossier%20Request%20${r.ledger_id}" style="color:var(--greenDark); font-weight:600;">Request ${r.ledger_id} Dossier &rarr;</a></div></div>
       `;
       body.appendChild(det);
@@ -350,7 +375,7 @@ async function init(){
   render();
 }
 
-["minVol","paperFilter","tradeFilter","agencyFilter"].forEach(id => {
+["minVol","paperFilter","tradeFilter","agencyFilter","fleetFilter"].forEach(id => {
   document.getElementById(id).addEventListener("input", render);
   document.getElementById(id).addEventListener("change", render);
 });
