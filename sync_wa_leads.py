@@ -109,23 +109,27 @@ print("Aggregating Public Works contract volume...")
 for i in range(0, len(lic_list), 50):
     chunk = lic_list[i:i + 50]
     in_clause = ",".join(f"'{x}'" for x in chunk)
-    pw_rows = fetch_socrata(
-        "https://data.wa.gov/resource/qp8s-a5uf.json",
-        {
-            "$select": "contractorlicensenumber, count(*) as pw_count, sum(awardamount) as pw_vol, max(awarddate) as last_award",
-            "$where": f"contractorlicensenumber in ({in_clause})",
-            "$group": "contractorlicensenumber",
-            "$limit": 1000,
-        },
-    )
-    for p in pw_rows:
-        lic = p.get("contractorlicensenumber")
-        if lic:
-            pw_stats[lic] = {
-                "count": int(float(p.get("pw_count") or 0)),
-                "volume": float(p.get("pw_vol") or 0),
-                "last_award": parse_date(p.get("last_award")),
-            }
+    try:
+        pw_rows = fetch_socrata(
+            "https://data.wa.gov/resource/qp8s-a5uf.json",
+            {
+                "$select": "contractorlicensenumber,awardamount,awarddate",
+                "$where": f"contractorlicensenumber in ({in_clause})",
+                "$limit": 5000,
+            },
+        )
+        for p in pw_rows:
+            lic = p.get("contractorlicensenumber")
+            if not lic:
+                continue
+            entry = pw_stats.setdefault(lic, {"count": 0, "volume": 0.0, "last_award": None})
+            entry["count"] += 1
+            entry["volume"] += parse_num(p.get("awardamount")) or 0.0
+            dt = parse_date(p.get("awarddate"))
+            if dt and (not entry["last_award"] or dt > entry["last_award"]):
+                entry["last_award"] = dt
+    except Exception as e:
+        print(f"Warning: Public Works batch {i // 50 + 1} skipped ({e}).")
 
 # 6B. Endpoint 5: FMCSA / USDOT COMPANY CENSUS (Active WA Fleets)
 dot_by_phone = {}
