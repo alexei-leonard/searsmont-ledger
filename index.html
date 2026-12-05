@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-<title>Searsmont Risk — WA Commercial Renewal Ledger</title>
+<title>Searsmont Risk — WA Commercial Renewal Schedule</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
@@ -18,6 +18,7 @@
   .mono{font-family:'IBM Plex Mono',monospace;}
   .disp{font-family:'Fraunces',serif;}
   input[type=range]{accent-color:var(--green); width:100%; cursor:pointer;}
+  input[type=range]:disabled{opacity:.35; cursor:not-allowed;}
   select{width:100%; padding:8px 10px; border:1px solid var(--rule); border-radius:3px; font-size:13px; background:var(--paper); color:var(--ink); font-family:'IBM Plex Sans',sans-serif;}
   .header-outer{border-bottom:2px solid var(--ink); background:var(--paper);}
   .header{max-width:1160px; margin:0 auto; padding:20px 32px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px;}
@@ -29,9 +30,19 @@
   .kpi-val{font-family:'IBM Plex Mono',monospace; font-size:20px; font-weight:500; color:var(--ink);}
   .kpi-sub{font-size:10.5px; color:var(--inkSoft); margin-top:4px;}
   .card{background:#fff; border:1px solid var(--rule); border-radius:4px; padding:22px 26px; margin-bottom:24px;}
-  .ticket-grid{display:grid; grid-template-columns:repeat(5,1fr); gap:16px;}
+  .ticket-grid{display:grid; grid-template-columns:1.25fr 1fr 1fr 1fr 1fr; gap:16px; align-items:start;}
   .btn{display:inline-flex; align-items:center; gap:8px; padding:9px 16px; border-radius:3px; font-size:12px; font-weight:500; cursor:pointer; text-decoration:none; border:1px solid var(--greenDark); background:var(--green); color:#fff; transition:background .15s;}
   .btn:hover{background:var(--greenDark);}
+
+  /* Apple-style toggle switch in Searsmont palette */
+  .ios-toggle-row{display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;}
+  .ios-switch{position:relative; display:inline-block; width:36px; height:20px; flex-shrink:0;}
+  .ios-switch input{opacity:0; width:0; height:0;}
+  .ios-slider{position:absolute; cursor:pointer; inset:0; background:var(--paperDark); border:1px solid var(--rule); border-radius:20px; transition:.2s;}
+  .ios-slider:before{position:absolute; content:""; height:14px; width:14px; left:2px; bottom:2px; background:#fff; border:1px solid var(--rule); border-radius:50%; transition:.2s;}
+  .ios-switch input:checked + .ios-slider{background:var(--green); border-color:var(--greenDark);}
+  .ios-switch input:checked + .ios-slider:before{transform:translateX(16px); border-color:#fff;}
+
   .table-wrap{border:1px solid var(--rule); border-radius:4px; overflow:hidden; background:#fff; overflow-x:auto;}
   .head-row, .row{display:grid; grid-template-columns:2.2fr 1.05fr 0.95fr 1.55fr 1.35fr 0.9fr 1.15fr; min-width:940px; padding:14px 20px; align-items:center; gap:12px;}
   .head-row{background:var(--greenPale); font-size:10.5px; letter-spacing:.07em; text-transform:uppercase; color:var(--greenDark); font-weight:600;}
@@ -46,6 +57,7 @@
   .bar-bg{background:var(--paperDark); height:6px; border-radius:3px; overflow:hidden;}
   .bar-fill{height:100%;}
   .status-box{padding:48px 24px; text-align:center; color:var(--inkSoft); font-size:13px;}
+  .table-foot{padding:11px 20px; background:var(--paper); border-top:1px solid var(--rule); font-size:11px; color:var(--inkSoft); display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;}
   @media (max-width:1020px){
     .kpi-strip, .ticket-grid{grid-template-columns:repeat(3,1fr);}
   }
@@ -67,12 +79,12 @@
   <div class="header">
     <div style="display:flex; align-items:baseline; gap:12px; flex-wrap:wrap;">
       <span class="disp" style="font-size:24px; font-weight:600; letter-spacing:-.01em;">Searsmont Risk</span>
-      <span class="mono" style="font-size:11px; color:var(--inkSoft); letter-spacing:.08em; text-transform:uppercase;">WA Commercial Renewal Ledger</span>
+      <span class="mono" style="font-size:11px; color:var(--inkSoft); letter-spacing:.08em; text-transform:uppercase;">WA Commercial Renewal Schedule</span>
     </div>
     <div style="display:flex; align-items:center; gap:18px; flex-wrap:wrap;">
       <div style="text-align:right;">
         <div style="font-size:12px; font-weight:600;">Searsmont Valley Management</div>
-        <div class="mono" style="font-size:10.5px; color:var(--inkSoft);">WA Producer #1017377 &bull; Public Teaser</div>
+        <div class="mono" style="font-size:10.5px; color:var(--inkSoft);">WA Producer #1017377 &bull; Middle-Market Schedule</div>
       </div>
       <a class="btn" href="mailto:desk@searsmontrisk.com?subject=Searsmont%20Risk%20%E2%80%94%20Co-Broker%20%2F%20Dossier%20Inquiry">Request Dossier Access</a>
     </div>
@@ -84,12 +96,12 @@
     <div class="kpi">
       <div class="kpi-label">Active Renewals</div>
       <div class="kpi-val" id="kpiCount">—</div>
-      <div class="kpi-sub">Deduplicated WA L&amp;I filings</div>
+      <div class="kpi-sub">Deduplicated $1M–$5M+ GL</div>
     </div>
     <div class="kpi">
       <div class="kpi-label">Total GL Face Value</div>
       <div class="kpi-val" id="kpiFace">—</div>
-      <div class="kpi-sub">Aggregate primary GL limits</div>
+      <div class="kpi-sub">Primary GL limits (&lt;$10M)</div>
     </div>
     <div class="kpi">
       <div class="kpi-label">E&amp;S / Specialty</div>
@@ -115,9 +127,15 @@
     </div>
     <div class="ticket-grid">
       <div>
-        <label style="font-size:12px; color:var(--inkSoft); display:block; margin-bottom:6px;">Min Public Works Volume</label>
-        <div class="mono" id="minVolOut" style="font-size:18px; font-weight:500; margin-bottom:6px;">$500K+</div>
-        <input type="range" id="minVol" min="500000" max="25000000" step="500000" value="500000">
+        <div class="ios-toggle-row">
+          <label for="pwToggle" style="font-size:12px; color:var(--inkSoft); cursor:pointer;">Public Works Filter</label>
+          <label class="ios-switch" title="Toggle Public Works volume filter">
+            <input type="checkbox" id="pwToggle">
+            <span class="ios-slider"></span>
+          </label>
+        </div>
+        <div class="mono" id="minVolOut" style="font-size:17px; font-weight:500; margin-bottom:6px; color:var(--inkSoft);">All Private + Public</div>
+        <input type="range" id="minVol" min="500000" max="25000000" step="500000" value="500000" disabled>
       </div>
       <div>
         <label style="font-size:12px; color:var(--inkSoft); display:block; margin-bottom:6px;">Carrier Paper</label>
@@ -163,15 +181,16 @@
       <div>Incumbent Carrier</div>
       <div>Incumbent Agency</div>
       <div>X-Date</div>
-      <div>Relative Volume</div>
+      <div>Exposure Score</div>
     </div>
     <div id="tableBody">
-      <div class="status-box mono">Connecting to Searsmont Risk ledger…</div>
+      <div class="status-box mono">Loading WA middle-market renewal schedule…</div>
     </div>
+    <div class="table-foot mono" id="tableFoot"></div>
   </div>
 
   <div style="margin-top:20px; font-size:11.5px; color:var(--inkSoft); line-height:1.65;">
-    Entity names, principals, USDOT numbers, and direct contact numbers are withheld on the public ledger. Click any row to inspect license tenure, latest public works award date, commercial fleet exposure, and surety bond details. Estimated premium and commission pools are conservative multi-line models incorporating contractor volume tiers, carrier class, and FMCSA power unit counts. Data sourced from Washington State L&amp;I statutory filings, Public Works contract registries, and USDOT/FMCSA census records. For exclusive territory feeds or co-broker placement inquiries, contact <span class="mono">desk@searsmontrisk.com</span>.
+    Entity names, principals, USDOT numbers, and direct contact numbers are withheld on the public schedule. Primary GL filings of $10M+ are excluded to focus strictly on middle-market accounts. Click any row to inspect license tenure, latest public works award date, commercial fleet exposure, and surety bond details. Estimated premium and commission pools are conservative multi-line models incorporating primary GL limits, public works tiers, carrier class, and FMCSA power unit counts. Data sourced from Washington State L&amp;I statutory filings, Public Works contract registries, and USDOT/FMCSA census records. For exclusive territory feeds or co-broker placement inquiries, contact <span class="mono">desk@searsmontrisk.com</span>.
   </div>
 </div>
 
@@ -199,11 +218,13 @@ function fmtMoney(n){
 function isES(carrier){ return ES_REGEX.test(carrier || ""); }
 function estAnnualPrem(r){
   const v = Number(r.public_works_total_volume || 0);
+  const gl = Number(r.insurance_amount || 1000000);
   const units = Number(r.power_units || 0);
-  let base = 20000;
-  if(v >= 25000000) base = 125000;
-  else if(v >= 10000000) base = 75000;
-  else if(v >= 3000000) base = 40000;
+  let base = gl >= 2000000 ? 18500 : 9500;
+  if(v >= 25000000) base += 110000;
+  else if(v >= 10000000) base += 65000;
+  else if(v >= 3000000) base += 32000;
+  else if(v >= 500000) base += 12000;
   base += units * 3800;
   if(isES(r.insurance_carrier)) base *= 1.15;
   return base;
@@ -235,6 +256,7 @@ function populateTrades(rows){
 }
 
 function getFiltered(){
+  const pwOn = document.getElementById("pwToggle").checked;
   const minVol = Number(document.getElementById("minVol").value);
   const paper = document.getElementById("paperFilter").value;
   const trade = document.getElementById("tradeFilter").value;
@@ -243,7 +265,7 @@ function getFiltered(){
 
   return ALL_ROWS.filter(r => {
     const vol = Number(r.public_works_total_volume || 0);
-    if(vol < minVol) return false;
+    if(pwOn && vol < minVol) return false;
     const es = isES(r.insurance_carrier);
     if(paper === "es" && !es) return false;
     if(paper === "admitted" && es) return false;
@@ -261,16 +283,26 @@ function getFiltered(){
 }
 
 function render(){
-  const minVol = Number(document.getElementById("minVol").value);
-  document.getElementById("minVolOut").textContent = fmtCompact(minVol) + "+";
+  const pwOn = document.getElementById("pwToggle").checked;
+  const minVolEl = document.getElementById("minVol");
+  const minVolOut = document.getElementById("minVolOut");
+  minVolEl.disabled = !pwOn;
+
+  if(pwOn){
+    minVolOut.style.color = "var(--ink)";
+    minVolOut.textContent = fmtCompact(Number(minVolEl.value)) + "+";
+  } else {
+    minVolOut.style.color = "var(--inkSoft)";
+    minVolOut.textContent = "All Private + Public";
+  }
 
   const rows = getFiltered();
   const totalFace = rows.reduce((s,r)=> s + Number(r.insurance_amount || 0), 0);
   const esCount = rows.filter(r => isES(r.insurance_carrier)).length;
   const estPrem = rows.reduce((s,r)=> s + estAnnualPrem(r), 0);
   const estComm = estPrem * 0.12;
-  const vols = rows.map(r => Number(r.public_works_total_volume || 0));
-  const maxVol = rows.length ? Math.max(...vols) : 1;
+  const prems = rows.map(r => estAnnualPrem(r));
+  const maxPrem = rows.length ? Math.max(...prems) : 1;
 
   document.getElementById("kpiCount").textContent = rows.length.toLocaleString();
   document.getElementById("kpiFace").textContent = fmtCompact(totalFace);
@@ -280,36 +312,46 @@ function render(){
 
   const banner = document.getElementById("banner");
   const body = document.getElementById("tableBody");
+  const foot = document.getElementById("tableFoot");
   body.innerHTML = "";
 
   if(!rows.length){
     banner.innerHTML = "";
-    body.innerHTML = `<div class="status-box">No accounts match the current filter criteria. Lower the minimum Public Works volume or widen your filters.</div>`;
+    foot.textContent = "";
+    body.innerHTML = `<div class="status-box">No accounts match the current filter criteria. Toggle off Public Works or widen your filters.</div>`;
     return;
   }
 
   const top = rows[0];
   const topUnits = Number(top.power_units || 0);
+  const topVol = Number(top.public_works_total_volume || 0);
+  const topSummary = [
+    topVol > 0 ? `<span class="mono">${fmtCompact(topVol)}</span> across ${top.public_works_count || 0} PW awards` : `${fmtCompact(top.insurance_amount)} Primary GL`,
+    topUnits > 0 ? `<span class="mono">${topUnits} USDOT power unit${topUnits === 1 ? "" : "s"}</span>` : null,
+    top.insurance_carrier || "Carrier on file",
+    `Exp. <span class="mono">${top.insurance_expiration_date || "—"}</span>`
+  ].filter(Boolean).join(" &bull; ");
+
   banner.innerHTML = `
     <div style="display:flex; align-items:center; gap:16px;">
       ${stampSVG()}
       <div>
         <div class="disp" style="font-size:18px; font-weight:600;">${top.ledger_id} &mdash; ${(top.city || "WA").toUpperCase()} ${(top.specialty_description || "GENERAL").toUpperCase()}</div>
-        <div style="font-size:13px; color:var(--inkSoft); margin-top:2px;">
-          <span class="mono">${fmtCompact(top.public_works_total_volume)}</span> across ${top.public_works_count || 0} public works awards${topUnits > 0 ? ` &bull; <span class="mono">${topUnits} USDOT power units</span>` : ""} &bull; ${top.insurance_carrier || "Carrier on file"} &bull; Exp. <span class="mono">${top.insurance_expiration_date || "—"}</span>
-        </div>
+        <div style="font-size:13px; color:var(--inkSoft); margin-top:2px;">${topSummary}</div>
       </div>
     </div>
   `;
 
-  rows.forEach((r, idx) => {
+  const displayRows = rows.slice(0, 150);
+  displayRows.forEach((r, idx) => {
     const rank = idx + 1;
     const es = isES(r.insurance_carrier);
     const dLeft = daysUntil(r.insurance_expiration_date);
     const hasAgency = Boolean(r.insurance_agency && r.insurance_agency.trim());
     const units = Number(r.power_units || 0);
     const drivers = Number(r.total_drivers || 0);
-    const pct = Math.max(4, Math.min(100, (Math.log10(Number(r.public_works_total_volume || 1)) / Math.log10(maxVol || 10)) * 100));
+    const pwVol = Number(r.public_works_total_volume || 0);
+    const pct = Math.max(6, Math.min(100, (Math.log10(estAnnualPrem(r)) / Math.log10(maxPrem || 10)) * 100));
 
     const rowEl = document.createElement("div");
     rowEl.className = "row";
@@ -317,16 +359,16 @@ function render(){
     rowEl.innerHTML = `
       <div>
         <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-          <span class="mono" style="font-size:11px; color:var(--inkSoft); width:22px;">${rank}</span>
+          <span class="mono" style="font-size:11px; color:var(--inkSoft); width:26px;">${rank}</span>
           <span class="pill pill-lock">${r.ledger_id} &bull; ${(r.city || "WA").toUpperCase()}</span>
           ${es ? `<span class="pill pill-es">E&amp;S</span>` : ""}
           ${!hasAgency ? `<span class="pill pill-direct">UNLISTED</span>` : ""}
           ${units > 0 ? `<span class="pill pill-fleet">FLEET &bull; ${units}U</span>` : ""}
         </div>
-        <div style="font-size:11.5px; color:var(--inkSoft); margin-left:30px; margin-top:4px;">${r.specialty_description || "GENERAL"} &bull; ${fmtCompact(r.insurance_amount)} GL</div>
+        <div style="font-size:11.5px; color:var(--inkSoft); margin-left:34px; margin-top:4px;">${r.specialty_description || "GENERAL"} &bull; ${fmtCompact(r.insurance_amount)} GL</div>
       </div>
-      <div class="mono" style="font-size:13px; font-weight:600;">${fmtCompact(r.public_works_total_volume)}</div>
-      <div class="mono" style="font-size:13px;">${(r.public_works_count || 0).toLocaleString()}</div>
+      <div class="mono" style="font-size:13px; font-weight:${pwVol > 0 ? "600" : "400"}; color:${pwVol > 0 ? "var(--ink)" : "var(--inkSoft)"};">${pwVol > 0 ? fmtCompact(pwVol) : "Private"}</div>
+      <div class="mono" style="font-size:13px; color:${pwVol > 0 ? "var(--ink)" : "var(--inkSoft)"};">${pwVol > 0 ? (r.public_works_count || 0).toLocaleString() : "—"}</div>
       <div style="font-size:12.5px;">${r.insurance_carrier || "—"}</div>
       <div style="font-size:12px; color:${hasAgency ? "var(--ink)" : "var(--greenDark)"};">${hasAgency ? r.insurance_agency : "Unlisted / Direct"}</div>
       <div>
@@ -349,7 +391,7 @@ function render(){
       det.className = "detail";
       det.innerHTML = `
         <div><div style="color:var(--inkSoft); margin-bottom:3px;">Licensed Since</div><div class="mono" style="font-weight:500;">${r.license_effective_date || "—"}</div></div>
-        <div><div style="color:var(--inkSoft); margin-bottom:3px;">Latest PW Award</div><div class="mono" style="font-weight:500;">${r.last_award_date || "—"}</div></div>
+        <div><div style="color:var(--inkSoft); margin-bottom:3px;">Latest PW Award</div><div class="mono" style="font-weight:500;">${r.last_award_date || "Private Commercial"}</div></div>
         <div><div style="color:var(--inkSoft); margin-bottom:3px;">Surety Bond</div><div style="font-weight:500;">${r.bond_company || "—"} (${fmtMoney(r.bond_amount)})</div></div>
         <div><div style="color:var(--inkSoft); margin-bottom:3px;">USDOT Fleet &amp; Cargo</div><div style="font-weight:500;">${fleetText}</div></div>
         <div><div style="color:var(--inkSoft); margin-bottom:3px;">Entity &amp; Principal</div><div><a href="mailto:desk@searsmontrisk.com?subject=Dossier%20Request%20${r.ledger_id}" style="color:var(--greenDark); font-weight:600;">Request ${r.ledger_id} Dossier &rarr;</a></div></div>
@@ -357,25 +399,38 @@ function render(){
       body.appendChild(det);
     }
   });
+
+  foot.innerHTML = `<span>Showing top ${displayRows.length.toLocaleString()} of ${rows.length.toLocaleString()} matching middle-market renewals</span><span>Sorted by composite multi-line exposure (GL + PW + Fleet)</span>`;
 }
 
 async function init(){
-  const { data, error } = await sb
-    .from("wa_public_teaser")
-    .select("*")
-    .order("public_works_total_volume", { ascending: false })
-    .limit(100);
+  let fetched = [];
+  let from = 0;
+  const pageSize = 1000;
 
-  if(error){
-    document.getElementById("tableBody").innerHTML = `<div class="status-box mono" style="color:var(--red);">Unable to load ledger: ${error.message}</div>`;
-    return;
+  while(true){
+    const { data, error } = await sb
+      .from("wa_public_teaser")
+      .select("*")
+      .range(from, from + pageSize - 1);
+
+    if(error){
+      document.getElementById("tableBody").innerHTML = `<div class="status-box mono" style="color:var(--red);">Unable to load schedule: ${error.message}</div>`;
+      return;
+    }
+    if(!data || !data.length) break;
+    fetched = fetched.concat(data);
+    if(data.length < pageSize) break;
+    from += pageSize;
   }
-  ALL_ROWS = data || [];
+
+  // Sort client-side by composite multi-line exposure so top whales lead immediately
+  ALL_ROWS = fetched.sort((a, b) => estAnnualPrem(b) - estAnnualPrem(a));
   populateTrades(ALL_ROWS);
   render();
 }
 
-["minVol","paperFilter","tradeFilter","agencyFilter","fleetFilter"].forEach(id => {
+["pwToggle","minVol","paperFilter","tradeFilter","agencyFilter","fleetFilter"].forEach(id => {
   document.getElementById(id).addEventListener("input", render);
   document.getElementById(id).addEventListener("change", render);
 });
