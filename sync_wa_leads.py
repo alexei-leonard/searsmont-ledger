@@ -11,13 +11,24 @@ SUPABASE_KEY = os.environ["SUPABASE_SERVICE_KEY"]
 supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
 
 
-# Helper: Socrata GET with 3-attempt retry loop
+# Helper: Socrata GET with retry loop (never retries permanent 400 syntax errors)
 def fetch_socrata(url, params, retries=3):
     for attempt in range(1, retries + 1):
         try:
             resp = requests.get(url, params=params, timeout=45)
+            if resp.status_code == 400:
+                print(f"Socrata 400 detail: {resp.text[:200]}")
+                resp.raise_for_status()
             resp.raise_for_status()
             return resp.json()
+        except requests.exceptions.HTTPError as e:
+            if e.response is not None and e.response.status_code == 400:
+                raise
+            if attempt == retries:
+                raise
+            wait = attempt * 5
+            print(f"API hiccup ({e}). Retrying in {wait}s...")
+            time.sleep(wait)
         except Exception as e:
             if attempt == retries:
                 raise
@@ -40,6 +51,11 @@ def parse_num(val):
 def norm_phone(val):
     digits = "".join(c for c in str(val or "") if c.isdigit())
     return digits[-10:] if len(digits) >= 10 else ""
+
+
+def norm_ubi(val):
+    digits = "".join(c for c in str(val or "") if c.isdigit())
+    return digits.zfill(9) if digits else ""
 
 
 def norm_name(val):
@@ -81,6 +97,7 @@ lic_list = list(ins_by_lic.keys())
 
 # 4. Endpoint 2: GENERAL LICENSING (contact, trade, license effective date, UBI)
 gen_by_lic = {}
+ubi_set = set()
 print(f"Enriching {len(lic_list)} contractors from General Licensing...")
 for i in range(0, len(lic_list), 100):
     chunk = lic_list[i:i + 100]
@@ -89,7 +106,11 @@ for i in range(0, len(lic_list), 100):
         "https://data.wa.gov/resource/m8qx-ubtq.json",
         {"$where": f"contractorlicensenumber in ({in_clause})", "$limit": 1000},
     ):
-        gen_by_lic[g.get("contractorlicensenumber")] = g
+        lic = g.get("contractorlicensenumber")
+        gen_by_lic[lic] = g
+        u = norm_ubi(g.get("ubi"))
+        if u:
+            ubi_set.add(u)
 
 # 5. Endpoint 3: SURETY BONDS (bond company & amount)
 bond_by_lic = {}
@@ -97,53 +118,74 @@ print("Enriching surety bond records...")
 for i in range(0, len(lic_list), 100):
     chunk = lic_list[i:i + 100]
     in_clause = ",".join(f"'{x}'" for x in chunk)
-    for b in fetch_socrata(
-        "https://data.wa.gov/resource/bzff-4fmt.json",
-        {"$where": f"contractorlicensenumber in ({in_clause})", "$limit": 1000},
-    ):
-        bond_by_lic[b.get("contractorlicensenumber")] = b
-
-# 6. Endpoint 4: PUBLIC WORKS (job count, total dollar volume, last award date)
-pw_stats = {}
-print("Aggregating Public Works contract volume...")
-for i in range(0, len(lic_list), 50):
-    chunk = lic_list[i:i + 50]
-    in_clause = ",".join(f"'{x}'" for x in chunk)
     try:
-        pw_rows = fetch_socrata(
+        for b in fetch_socrata(
+            "https://data.wa.gov/resource/bzff-4fmt.json",
+            {"$where": f"contractorlicensenumber in ({in_clause})", "$limit": 1000},
+        ):
+            bond_by_lic[b.get("contractorlicensenumber")] = b
+    except Exception as e:
+        print(f"Warning: Bond batch {i // 100 + 1} skipped ({e}).")
+
+# 6. Endpoint 4: PUBLIC WORKS (matched via prime_contractor_ubi)
+pw_by_ubi = {}
+print("Fetching Public Works awards in bulk...")
+try:
+    offset = 0
+    while True:
+        pw_batch = fetch_socrata(
             "https://data.wa.gov/resource/qp8s-a5uf.json",
             {
-                "$select": "contractorlicensenumber,awardamount,awarddate",
-                "$where": f"contractorlicensenumber in ({in_clause})",
-                "$limit": 5000,
+                "$select": "prime_contractor_ubi,contract_total_amt,award_date",
+                "$where": "award_date >= '2021-01-01T00:00:00.000'",
+                "$limit": 50000,
+                "$offset": offset,
             },
         )
-        for p in pw_rows:
-            lic = p.get("contractorlicensenumber")
-            if not lic:
+        if not pw_batch:
+            break
+        for p in pw_batch:
+            u = norm_ubi(p.get("prime_contractor_ubi"))
+            if not u or u not in ubi_set:
                 continue
-            entry = pw_stats.setdefault(lic, {"count": 0, "volume": 0.0, "last_award": None})
+            entry = pw_by_ubi.setdefault(u, {"count": 0, "volume": 0.0, "last_award": None})
             entry["count"] += 1
-            entry["volume"] += parse_num(p.get("awardamount")) or 0.0
-            dt = parse_date(p.get("awarddate"))
+            entry["volume"] += parse_num(p.get("contract_total_amt")) or 0.0
+            dt = parse_date(p.get("award_date"))
             if dt and (not entry["last_award"] or dt > entry["last_award"]):
                 entry["last_award"] = dt
-    except Exception as e:
-        print(f"Warning: Public Works batch {i // 50 + 1} skipped ({e}).")
+        if len(pw_batch) < 50000:
+            break
+        offset += 50000
+    print(f"Matched Public Works history for {len(pw_by_ubi)} contractor UBIs.")
+except Exception as e:
+    print(f"Warning: Public Works bulk pull skipped ({e}).")
 
 # 6B. Endpoint 5: FMCSA / USDOT COMPANY CENSUS (Active WA Fleets)
 dot_by_phone = {}
 dot_by_name_zip = {}
 try:
     print("Fetching active WA fleets from FMCSA Company Census...")
-    dot_rows = fetch_socrata(
-        "https://data.transportation.gov/resource/az4n-8mr2.json",
-        {
-            "$select": "dot_number,legal_name,dba_name,phy_zip,telephone,power_units,total_drivers,crgo_bldgmat,crgo_machlrg,crgo_construct",
-            "$where": "phy_state = 'WA' AND power_units > '0'",
-            "$limit": 50000,
-        },
-    )
+    dot_rows = []
+    offset = 0
+    while True:
+        batch = fetch_socrata(
+            "https://data.transportation.gov/resource/az4n-8mr2.json",
+            {
+                "$select": "dot_number,legal_name,dba_name,phy_zip,phone,power_units,total_drivers,crgo_bldgmat,crgo_machlrg,crgo_construct",
+                "$where": "phy_state = 'WA' AND status_code = 'A'",
+                "$limit": 50000,
+                "$offset": offset,
+            },
+        )
+        if not batch:
+            break
+        dot_rows.extend(batch)
+        if len(batch) < 50000:
+            break
+        offset += 50000
+
+    active_fleets = 0
     for d in dot_rows:
         try:
             units = int(float(d.get("power_units") or 0))
@@ -151,8 +193,9 @@ try:
             units = 0
         if units < 1:
             continue
+        active_fleets += 1
 
-        ph = norm_phone(d.get("telephone"))
+        ph = norm_phone(d.get("phone"))
         if ph and (ph not in dot_by_phone or units > int(float(dot_by_phone[ph].get("power_units") or 0))):
             dot_by_phone[ph] = d
 
@@ -164,9 +207,9 @@ try:
                 if key not in dot_by_name_zip or units > int(float(dot_by_name_zip[key].get("power_units") or 0)):
                     dot_by_name_zip[key] = d
 
-    print(f"Indexed {len(dot_rows)} active WA USDOT carriers.")
+    print(f"Indexed {active_fleets} active WA USDOT carriers with 1+ power units.")
 except Exception as e:
-    print(f"Warning: FMCSA enrichment skipped due to API error ({e}). Continuing with WA data...")
+    print(f"Warning: FMCSA enrichment skipped due to API error ({e}).")
 
 # 7. Merge and map fields to Supabase
 rows = []
@@ -174,12 +217,12 @@ fleet_matches = 0
 for lic, ins in ins_by_lic.items():
     gen = gen_by_lic.get(lic, {})
     bond = bond_by_lic.get(lic, {})
-    pw = pw_stats.get(lic, {"count": 0, "volume": 0.0, "last_award": None})
+    u = norm_ubi(gen.get("ubi"))
+    pw = pw_by_ubi.get(u, {"count": 0, "volume": 0.0, "last_award": None})
 
     ins_amt = parse_num(ins.get("insuranceamt"))
     tier = "LARGE ($2M+ GL)" if ins_amt and ins_amt >= 2000000 else "MID-MARKET ($1M GL)"
 
-    # Match FMCSA fleet by 10-digit phone or normalized business name + 5-digit ZIP
     biz_name = ins.get("businessname") or gen.get("businessname")
     c_phone = norm_phone(gen.get("phonenumber"))
     c_zip = str(gen.get("zip") or "").strip()[:5]
