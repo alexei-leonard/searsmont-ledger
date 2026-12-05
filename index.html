@@ -30,7 +30,7 @@
   .kpi-val{font-family:'IBM Plex Mono',monospace; font-size:20px; font-weight:500; color:var(--ink);}
   .kpi-sub{font-size:10.5px; color:var(--inkSoft); margin-top:4px;}
   .card{background:#fff; border:1px solid var(--rule); border-radius:4px; padding:22px 26px; margin-bottom:24px;}
-  .ticket-grid{display:grid; grid-template-columns:1.25fr 1fr 1fr 1fr 1fr; gap:16px; align-items:start;}
+  .ticket-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:18px 20px; align-items:start;}
   .btn{display:inline-flex; align-items:center; gap:8px; padding:9px 16px; border-radius:3px; font-size:12px; font-weight:500; cursor:pointer; text-decoration:none; border:1px solid var(--greenDark); background:var(--green); color:#fff; transition:background .15s;}
   .btn:hover{background:var(--greenDark);}
 
@@ -59,7 +59,7 @@
   .status-box{padding:48px 24px; text-align:center; color:var(--inkSoft); font-size:13px;}
   .table-foot{padding:11px 20px; background:var(--paper); border-top:1px solid var(--rule); font-size:11px; color:var(--inkSoft); display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;}
   @media (max-width:1020px){
-    .kpi-strip, .ticket-grid{grid-template-columns:repeat(3,1fr);}
+    .kpi-strip{grid-template-columns:repeat(3,1fr);}
   }
   @media (max-width:900px){
     .ticket-grid{grid-template-columns:1fr 1fr;}
@@ -134,8 +134,17 @@
             <span class="ios-slider"></span>
           </label>
         </div>
-        <div class="mono" id="minVolOut" style="font-size:17px; font-weight:500; margin-bottom:6px; color:var(--inkSoft);">All Private + Public</div>
+        <div class="mono" id="minVolOut" style="font-size:16px; font-weight:500; margin-bottom:4px; color:var(--inkSoft);">All Private + Public</div>
         <input type="range" id="minVol" min="500000" max="25000000" step="500000" value="500000" disabled>
+      </div>
+      <div>
+        <label style="font-size:12px; color:var(--inkSoft); display:block; margin-bottom:6px;">Primary GL Limit</label>
+        <select id="glFilter">
+          <option value="all">All Middle-Market ($1M–$9.9M)</option>
+          <option value="1m">$1.00M Primary GL</option>
+          <option value="2m_plus">$2.00M+ Primary GL</option>
+          <option value="3m_plus">$3.00M–$9.9M Primary GL</option>
+        </select>
       </div>
       <div>
         <label style="font-size:12px; color:var(--inkSoft); display:block; margin-bottom:6px;">Carrier Paper</label>
@@ -258,6 +267,7 @@ function populateTrades(rows){
 function getFiltered(){
   const pwOn = document.getElementById("pwToggle").checked;
   const minVol = Number(document.getElementById("minVol").value);
+  const gl = document.getElementById("glFilter").value;
   const paper = document.getElementById("paperFilter").value;
   const trade = document.getElementById("tradeFilter").value;
   const agency = document.getElementById("agencyFilter").value;
@@ -266,6 +276,10 @@ function getFiltered(){
   return ALL_ROWS.filter(r => {
     const vol = Number(r.public_works_total_volume || 0);
     if(pwOn && vol < minVol) return false;
+    const glAmt = Number(r.insurance_amount || 0);
+    if(gl === "1m" && (glAmt < 1000000 || glAmt >= 2000000)) return false;
+    if(gl === "2m_plus" && glAmt < 2000000) return false;
+    if(gl === "3m_plus" && glAmt < 3000000) return false;
     const es = isES(r.insurance_carrier);
     if(paper === "es" && !es) return false;
     if(paper === "admitted" && es) return false;
@@ -424,13 +438,12 @@ async function init(){
     from += pageSize;
   }
 
-  // Sort client-side by composite multi-line exposure so top whales lead immediately
   ALL_ROWS = fetched.sort((a, b) => estAnnualPrem(b) - estAnnualPrem(a));
   populateTrades(ALL_ROWS);
   render();
 }
 
-["pwToggle","minVol","paperFilter","tradeFilter","agencyFilter","fleetFilter"].forEach(id => {
+["pwToggle","minVol","glFilter","paperFilter","tradeFilter","agencyFilter","fleetFilter"].forEach(id => {
   document.getElementById(id).addEventListener("input", render);
   document.getElementById(id).addEventListener("change", render);
 });
