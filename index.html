@@ -121,9 +121,18 @@
   </div>
 
   <div class="card">
-    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:16px; border-bottom:1px solid var(--rule); padding-bottom:10px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px; border-bottom:1px solid var(--rule); padding-bottom:10px;">
       <span class="mono" style="font-size:11px; letter-spacing:.1em; text-transform:uppercase; color:var(--inkSoft);">Underwriting Filter Ticket</span>
-      <span class="mono" id="windowLabel" style="font-size:11px; color:var(--greenDark);">Live Supabase Feed &bull; Masked Entities</span>
+      <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <label for="waOnlyToggle" class="mono" style="font-size:11px; color:var(--ink); cursor:pointer;">WA-Domiciled Only</label>
+          <label class="ios-switch" title="Exclude out-of-state headquarters">
+            <input type="checkbox" id="waOnlyToggle" checked>
+            <span class="ios-slider"></span>
+          </label>
+        </div>
+        <span class="mono" id="windowLabel" style="font-size:11px; color:var(--greenDark);">Live Supabase Feed &bull; Masked Entities</span>
+      </div>
     </div>
     <div class="ticket-grid">
       <div>
@@ -265,6 +274,7 @@ function populateTrades(rows){
 }
 
 function getFiltered(){
+  const waOnly = document.getElementById("waOnlyToggle").checked;
   const pwOn = document.getElementById("pwToggle").checked;
   const minVol = Number(document.getElementById("minVol").value);
   const gl = document.getElementById("glFilter").value;
@@ -274,6 +284,7 @@ function getFiltered(){
   const fleet = document.getElementById("fleetFilter").value;
 
   return ALL_ROWS.filter(r => {
+    if(waOnly && (r.state || "WA").trim().toUpperCase() !== "WA") return false;
     const vol = Number(r.public_works_total_volume || 0);
     if(pwOn && vol < minVol) return false;
     const glAmt = Number(r.insurance_amount || 0);
@@ -443,7 +454,7 @@ async function init(){
   render();
 }
 
-["pwToggle","minVol","glFilter","paperFilter","tradeFilter","agencyFilter","fleetFilter"].forEach(id => {
+["waOnlyToggle","pwToggle","minVol","glFilter","paperFilter","tradeFilter","agencyFilter","fleetFilter"].forEach(id => {
   document.getElementById(id).addEventListener("input", render);
   document.getElementById(id).addEventListener("change", render);
 });
