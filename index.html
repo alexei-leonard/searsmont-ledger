@@ -22,17 +22,16 @@
   .header-outer{border-bottom:2px solid var(--ink); background:var(--paper);}
   .header{max-width:1160px; margin:0 auto; padding:20px 32px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px;}
   .wrap{max-width:1160px; margin:0 auto; padding:28px 32px 64px;}
-  .kpi-strip{display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:24px;}
-  .kpi{background:#fff; border:1px solid var(--rule); border-radius:4px; padding:16px 20px;}
-  .kpi-label{font-size:10px; letter-spacing:.09em; text-transform:uppercase; color:var(--inkSoft); margin-bottom:6px;}
-  .kpi-val{font-family:'IBM Plex Mono',monospace; font-size:22px; font-weight:500; color:var(--ink);}
-  .kpi-sub{font-size:11px; color:var(--inkSoft); margin-top:4px;}
+  .kpi-strip{display:grid; grid-template-columns:repeat(5,1fr); gap:14px; margin-bottom:24px;}
+  .kpi{background:#fff; border:1px solid var(--rule); border-radius:4px; padding:14px 16px;}
+  .kpi-accent{border-color:var(--green); background:var(--greenPale);}
+  .kpi-label{font-size:10px; letter-spacing:.08em; text-transform:uppercase; color:var(--inkSoft); margin-bottom:6px;}
+  .kpi-val{font-family:'IBM Plex Mono',monospace; font-size:20px; font-weight:500; color:var(--ink);}
+  .kpi-sub{font-size:10.5px; color:var(--inkSoft); margin-top:4px;}
   .card{background:#fff; border:1px solid var(--rule); border-radius:4px; padding:22px 26px; margin-bottom:24px;}
   .ticket-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:20px;}
   .btn{display:inline-flex; align-items:center; gap:8px; padding:9px 16px; border-radius:3px; font-size:12px; font-weight:500; cursor:pointer; text-decoration:none; border:1px solid var(--greenDark); background:var(--green); color:#fff; transition:background .15s;}
   .btn:hover{background:var(--greenDark);}
-  .btn-ghost{background:transparent; color:var(--ink); border:1px solid var(--rule);}
-  .btn-ghost:hover{background:var(--paperDark);}
   .table-wrap{border:1px solid var(--rule); border-radius:4px; overflow:hidden; background:#fff; overflow-x:auto;}
   .head-row, .row{display:grid; grid-template-columns:2.1fr 1.1fr 1.1fr 1.6fr 1.4fr 0.9fr 1.2fr; min-width:920px; padding:14px 20px; align-items:center; gap:12px;}
   .head-row{background:var(--greenPale); font-size:10.5px; letter-spacing:.07em; text-transform:uppercase; color:var(--greenDark); font-weight:600;}
@@ -46,11 +45,17 @@
   .bar-bg{background:var(--paperDark); height:6px; border-radius:3px; overflow:hidden;}
   .bar-fill{height:100%;}
   .status-box{padding:48px 24px; text-align:center; color:var(--inkSoft); font-size:13px;}
+  @media (max-width:1020px){
+    .kpi-strip{grid-template-columns:repeat(3,1fr);}
+  }
   @media (max-width:900px){
-    .kpi-strip, .ticket-grid{grid-template-columns:1fr 1fr;}
+    .ticket-grid{grid-template-columns:1fr 1fr;}
     .header, .wrap{padding-left:18px; padding-right:18px;}
   }
-  @media (max-width:560px){
+  @media (max-width:640px){
+    .kpi-strip{grid-template-columns:1fr 1fr;}
+  }
+  @media (max-width:500px){
     .kpi-strip, .ticket-grid{grid-template-columns:1fr;}
   }
 </style>
@@ -76,24 +81,29 @@
 <div class="wrap">
   <div class="kpi-strip">
     <div class="kpi">
-      <div class="kpi-label">Active Renewals Shown</div>
+      <div class="kpi-label">Active Renewals</div>
       <div class="kpi-val" id="kpiCount">—</div>
       <div class="kpi-sub">Deduplicated WA L&amp;I filings</div>
     </div>
     <div class="kpi">
-      <div class="kpi-label">Public Works Volume</div>
-      <div class="kpi-val" id="kpiVol">—</div>
-      <div class="kpi-sub">Cumulative prime contracts</div>
+      <div class="kpi-label">Total GL Face Value</div>
+      <div class="kpi-val" id="kpiFace">—</div>
+      <div class="kpi-sub">Aggregate primary GL limits</div>
     </div>
     <div class="kpi">
-      <div class="kpi-label">E&amp;S / Specialty Paper</div>
+      <div class="kpi-label">E&amp;S / Specialty</div>
       <div class="kpi-val" id="kpiEs">—</div>
-      <div class="kpi-sub">Surplus lines &amp; specialty carriers</div>
+      <div class="kpi-sub">Surplus lines &amp; specialty</div>
     </div>
     <div class="kpi">
-      <div class="kpi-label">Median Contract Volume</div>
-      <div class="kpi-val" id="kpiMed">—</div>
-      <div class="kpi-sub">Per matched contractor</div>
+      <div class="kpi-label">Est. Annual Premium</div>
+      <div class="kpi-val" id="kpiPrem">—</div>
+      <div class="kpi-sub">Conservative commercial est.</div>
+    </div>
+    <div class="kpi kpi-accent">
+      <div class="kpi-label" style="color:var(--greenDark);">Est. Commission Pool</div>
+      <div class="kpi-val" id="kpiComm" style="color:var(--greenDark);">—</div>
+      <div class="kpi-sub" style="color:var(--greenDark);">12% avg. agency commission</div>
     </div>
   </div>
 
@@ -151,7 +161,7 @@
   </div>
 
   <div style="margin-top:20px; font-size:11.5px; color:var(--inkSoft); line-height:1.65;">
-    Entity names, principals, and direct contact numbers are withheld on the public ledger. Click any row to inspect license tenure, latest public works award date, and surety bond details. Data sourced directly from Washington State L&amp;I statutory filings and Public Works contract registries. For exclusive territory feeds or co-broker placement inquiries, contact <span class="mono">desk@searsmontrisk.com</span>.
+    Entity names, principals, and direct contact numbers are withheld on the public ledger. Click any row to inspect license tenure, latest public works award date, and surety bond details. Estimated premium and commission pools are conservative commercial package models based on contractor volume tiers and carrier class. Data sourced directly from Washington State L&amp;I statutory filings and Public Works contract registries. For exclusive territory feeds or co-broker placement inquiries, contact <span class="mono">desk@searsmontrisk.com</span>.
   </div>
 </div>
 
@@ -177,10 +187,18 @@ function fmtMoney(n){
   return Number(n).toLocaleString("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0});
 }
 function isES(carrier){ return ES_REGEX.test(carrier || ""); }
+function estAnnualPrem(r){
+  const v = Number(r.public_works_total_volume || 0);
+  let base = 20000;
+  if(v >= 25000000) base = 125000;
+  else if(v >= 10000000) base = 75000;
+  else if(v >= 3000000) base = 40000;
+  if(isES(r.insurance_carrier)) base *= 1.15;
+  return base;
+}
 function daysUntil(dateStr){
   if(!dateStr) return null;
-  const diff = Math.ceil((new Date(dateStr + "T00:00:00") - new Date()) / 86400000);
-  return diff;
+  return Math.ceil((new Date(dateStr + "T00:00:00") - new Date()) / 86400000);
 }
 function stampSVG(){
   return `<svg width="60" height="60" viewBox="0 0 64 64" style="flex-shrink:0;">
@@ -230,16 +248,18 @@ function render(){
   document.getElementById("minVolOut").textContent = fmtCompact(minVol) + "+";
 
   const rows = getFiltered();
-  const totalVol = rows.reduce((s,r)=> s + Number(r.public_works_total_volume || 0), 0);
+  const totalFace = rows.reduce((s,r)=> s + Number(r.insurance_amount || 0), 0);
   const esCount = rows.filter(r => isES(r.insurance_carrier)).length;
-  const vols = rows.map(r => Number(r.public_works_total_volume || 0)).sort((a,b)=>a-b);
-  const medVol = vols.length ? vols[Math.floor(vols.length/2)] : 0;
+  const estPrem = rows.reduce((s,r)=> s + estAnnualPrem(r), 0);
+  const estComm = estPrem * 0.12;
+  const vols = rows.map(r => Number(r.public_works_total_volume || 0));
   const maxVol = rows.length ? Math.max(...vols) : 1;
 
   document.getElementById("kpiCount").textContent = rows.length.toLocaleString();
-  document.getElementById("kpiVol").textContent = fmtCompact(totalVol);
+  document.getElementById("kpiFace").textContent = fmtCompact(totalFace);
   document.getElementById("kpiEs").textContent = esCount.toLocaleString();
-  document.getElementById("kpiMed").textContent = fmtCompact(medVol);
+  document.getElementById("kpiPrem").textContent = fmtCompact(estPrem);
+  document.getElementById("kpiComm").textContent = fmtCompact(estComm);
 
   const banner = document.getElementById("banner");
   const body = document.getElementById("tableBody");
