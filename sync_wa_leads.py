@@ -89,25 +89,33 @@ for i in range(0, len(lic_list), 100):
     ):
         bond_by_lic[b.get("contractorlicensenumber")] = b
 
-# 6. Endpoint 4: PUBLIC WORKS (job count, total dollar volume, last award date)
+# 6. Endpoint 4: PUBLIC WORKS (joined by UBI)
+ubi_by_lic = {}
+for lic, gen in gen_by_lic.items():
+    raw_ubi = str(gen.get("ubi") or "").strip()
+    digits = "".join(c for c in raw_ubi if c.isdigit())
+    if digits:
+        ubi_by_lic[lic] = str(int(digits))
+
+ubi_list = list(set(ubi_by_lic.values()))
 pw_stats = {}
-print("Aggregating Public Works contract volume...")
-for i in range(0, len(lic_list), 50):
-    chunk = lic_list[i:i + 50]
-    in_clause = ",".join(f"'{x}'" for x in chunk)
+print(f"Aggregating Public Works contract volume for {len(ubi_list)} UBIs...")
+for i in range(0, len(ubi_list), 50):
+    chunk = ubi_list[i:i + 50]
+    in_clause = ",".join(chunk)
     pw_rows = fetch_socrata(
         "https://data.wa.gov/resource/qp8s-a5uf.json",
         {
-            "$select": "contractorlicensenumber, count(*) as pw_count, sum(awardamount) as pw_vol, max(awarddate) as last_award",
-            "$where": f"contractorlicensenumber in ({in_clause})",
-            "$group": "contractorlicensenumber",
+            "$select": "prime_contractor_ubi, count(*) as pw_count, sum(contract_total_amt) as pw_vol, max(award_date) as last_award",
+            "$where": f"prime_contractor_ubi in ({in_clause})",
+            "$group": "prime_contractor_ubi",
             "$limit": 1000,
         },
     )
     for p in pw_rows:
-        lic = p.get("contractorlicensenumber")
-        if lic:
-            pw_stats[lic] = {
+        u = p.get("prime_contractor_ubi")
+        if u is not None:
+            pw_stats[str(int(float(u)))] = {
                 "count": int(float(p.get("pw_count") or 0)),
                 "volume": float(p.get("pw_vol") or 0),
                 "last_award": parse_date(p.get("last_award")),
@@ -118,7 +126,7 @@ rows = []
 for lic, ins in ins_by_lic.items():
     gen = gen_by_lic.get(lic, {})
     bond = bond_by_lic.get(lic, {})
-    pw = pw_stats.get(lic, {"count": 0, "volume": 0.0, "last_award": None})
+    pw = pw_stats.get(ubi_by_lic.get(lic), {"count": 0, "volume": 0.0, "last_award": None})
 
     ins_amt = parse_num(ins.get("insuranceamt"))
     tier = "LARGE ($2M+ GL)" if ins_amt and ins_amt >= 2000000 else "MID-MARKET ($1M GL)"
