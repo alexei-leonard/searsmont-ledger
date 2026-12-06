@@ -50,6 +50,7 @@
   .row:hover{background:var(--paperDark);}
   .pill{display:inline-block; font-family:'IBM Plex Mono',monospace; font-size:10px; padding:2px 6px; border-radius:3px; letter-spacing:.03em;}
   .pill-es{color:var(--red); background:var(--redPale);}
+  .pill-oos{color:#fff; background:var(--red); font-weight:500;}
   .pill-lock{color:var(--inkSoft); background:var(--paperDark); border:1px dashed var(--rule);}
   .pill-direct{color:var(--greenDark); background:var(--greenPale);}
   .pill-fleet{color:#7A5318; background:var(--goldPale); border:1px solid #DEC496;}
@@ -183,6 +184,7 @@
           <option value="all">All Accounts</option>
           <option value="any">Active USDOT Fleet (1+ Units)</option>
           <option value="heavy">Heavy Fleet (5+ Power Units)</option>
+          <option value="oos_crash">OOS / Crash Flagged Only (24m)</option>
           <option value="cargo">Construction / Heavy Mach. Cargo</option>
         </select>
       </div>
@@ -208,7 +210,7 @@
   </div>
 
   <div style="margin-top:20px; font-size:11.5px; color:var(--inkSoft); line-height:1.65;">
-    Entity names, principals, USDOT numbers, and direct contact numbers are withheld on the public schedule. Primary GL filings of $10M+ are excluded to focus strictly on middle-market accounts. Click any row to inspect license tenure, latest public works award date, commercial fleet exposure, and surety bond details. Estimated premium and commission pools are conservative multi-line models incorporating primary GL limits, public works tiers, carrier class, and FMCSA power unit counts. Data sourced from Washington State L&amp;I statutory filings, Public Works contract registries, and USDOT/FMCSA census records. For exclusive territory feeds or co-broker placement inquiries, contact <span class="mono">desk@searsmontrisk.com</span>.
+    Entity names, principals, USDOT numbers, and direct contact numbers are withheld on the public schedule. Primary GL filings of $10M+ are excluded to focus strictly on middle-market accounts. Click any row to inspect license tenure, latest public works award date, commercial fleet exposure, 24-month FMCSA OOS/crash safety metrics, and surety bond details. Estimated premium and commission pools are conservative multi-line models incorporating primary GL limits, public works tiers, carrier class, and FMCSA power unit counts. Data sourced from Washington State L&amp;I statutory filings, Public Works contract registries, and USDOT/FMCSA safety records. For exclusive territory feeds or co-broker placement inquiries, contact <span class="mono">desk@searsmontrisk.com</span>.
   </div>
 </div>
 
@@ -300,8 +302,11 @@ function getFiltered(){
     if(agency === "direct" && hasAgency) return false;
     if(agency === "named" && !hasAgency) return false;
     const units = Number(r.power_units || 0);
+    const oosCount = Number(r.vehicle_oos_count || 0);
+    const crashCount = Number(r.crash_count_24m || 0);
     if(fleet === "any" && units < 1) return false;
     if(fleet === "heavy" && units < 5) return false;
+    if(fleet === "oos_crash" && oosCount < 1 && crashCount < 1) return false;
     if(fleet === "cargo" && !(r.fleet_cargo && r.fleet_cargo.trim())) return false;
     return true;
   });
@@ -376,7 +381,20 @@ function render(){
     const units = Number(r.power_units || 0);
     const drivers = Number(r.total_drivers || 0);
     const pwVol = Number(r.public_works_total_volume || 0);
+    const inspCount = Number(r.inspections_24m || 0);
+    const oosCount = Number(r.vehicle_oos_count || 0);
+    const oosRate = Number(r.vehicle_oos_rate || 0);
+    const crashCount = Number(r.crash_count_24m || 0);
     const pct = Math.max(6, Math.min(100, (Math.log10(estAnnualPrem(r)) / Math.log10(maxPrem || 10)) * 100));
+
+    let safetyPill = "";
+    if(oosCount > 0 && crashCount > 0){
+      safetyPill = `<span class="pill pill-oos">${Math.round(oosRate)}% OOS &bull; ${crashCount} CRASH</span>`;
+    } else if(oosCount > 0){
+      safetyPill = `<span class="pill pill-oos">${Math.round(oosRate)}% OOS</span>`;
+    } else if(crashCount > 0){
+      safetyPill = `<span class="pill pill-oos">${crashCount} CRASH${crashCount === 1 ? "" : "ES"}</span>`;
+    }
 
     const rowEl = document.createElement("div");
     rowEl.className = "row";
@@ -389,6 +407,7 @@ function render(){
           ${es ? `<span class="pill pill-es">E&amp;S</span>` : ""}
           ${!hasAgency ? `<span class="pill pill-direct">UNLISTED</span>` : ""}
           ${units > 0 ? `<span class="pill pill-fleet">FLEET &bull; ${units}U</span>` : ""}
+          ${safetyPill}
         </div>
         <div style="font-size:11.5px; color:var(--inkSoft); margin-left:34px; margin-top:4px;">${r.specialty_description || "GENERAL"} &bull; ${fmtCompact(r.insurance_amount)} GL</div>
       </div>
@@ -412,13 +431,21 @@ function render(){
       const fleetText = units > 0
         ? `${units} Power Unit${units === 1 ? "" : "s"} / ${drivers} Driver${drivers === 1 ? "" : "s"}${r.fleet_cargo ? ` (${r.fleet_cargo})` : ""}`
         : "No active USDOT fleet";
+
+      let safetyDetail = "";
+      if(oosCount > 0 || crashCount > 0){
+        safetyDetail = `<div class="mono" style="margin-top:5px; font-size:11px; color:var(--red); font-weight:500;">24m FMCSA: ${oosRate}% OOS (${oosCount}/${inspCount} insp) &bull; ${crashCount} Crash${crashCount === 1 ? "" : "es"}</div>`;
+      } else if(inspCount > 0){
+        safetyDetail = `<div class="mono" style="margin-top:5px; font-size:11px; color:var(--greenDark);">24m FMCSA: 0% OOS (${inspCount} clean insp) &bull; 0 Crashes</div>`;
+      }
+
       const det = document.createElement("div");
       det.className = "detail";
       det.innerHTML = `
         <div><div style="color:var(--inkSoft); margin-bottom:3px;">Licensed Since</div><div class="mono" style="font-weight:500;">${r.license_effective_date || "—"}</div></div>
         <div><div style="color:var(--inkSoft); margin-bottom:3px;">Latest PW Award</div><div class="mono" style="font-weight:500;">${r.last_award_date || "Private Commercial"}</div></div>
         <div><div style="color:var(--inkSoft); margin-bottom:3px;">Surety Bond</div><div style="font-weight:500;">${r.bond_company || "—"} (${fmtMoney(r.bond_amount)})</div></div>
-        <div><div style="color:var(--inkSoft); margin-bottom:3px;">USDOT Fleet &amp; Cargo</div><div style="font-weight:500;">${fleetText}</div></div>
+        <div><div style="color:var(--inkSoft); margin-bottom:3px;">USDOT Fleet &amp; Safety</div><div style="font-weight:500;">${fleetText}</div>${safetyDetail}</div>
         <div><div style="color:var(--inkSoft); margin-bottom:3px;">Entity &amp; Principal</div><div><a href="mailto:desk@searsmontrisk.com?subject=Dossier%20Request%20${r.ledger_id}" style="color:var(--greenDark); font-weight:600;">Request ${r.ledger_id} Dossier &rarr;</a></div></div>
       `;
       body.appendChild(det);
