@@ -11,6 +11,7 @@
     --paper:#F5F1E6; --paperDark:#EDE7D6; --ink:#1B2A3A; --inkSoft:#4A5968;
     --green:#2E5C4C; --greenDark:#1E3E33; --greenPale:#E3ECE7;
     --gold:#B8863C; --goldPale:#F3E7D2; --rule:#CBC2A8; --red:#8B3A3A; --redPale:#F1E1DE;
+    --amber:#9E531A; --amberPale:#F5E5D5; --amberInk:#7A3E10;
     color-scheme: light;
   }
   *{box-sizing:border-box;}
@@ -51,6 +52,8 @@
   .pill{display:inline-block; font-family:'IBM Plex Mono',monospace; font-size:10px; padding:2px 6px; border-radius:3px; letter-spacing:.03em;}
   .pill-es{color:var(--red); background:var(--redPale);}
   .pill-oos{color:#fff; background:var(--red); font-weight:500;}
+  .pill-dosh{color:#fff; background:var(--amber); font-weight:500;}
+  .pill-dosh-soft{color:var(--amberInk); background:var(--amberPale); border:1px solid #DFC2A6;}
   .pill-lock{color:var(--inkSoft); background:var(--paperDark); border:1px dashed var(--rule);}
   .pill-direct{color:var(--greenDark); background:var(--greenPale);}
   .pill-fleet{color:#7A5318; background:var(--goldPale); border:1px solid #DEC496;}
@@ -179,12 +182,14 @@
         </select>
       </div>
       <div>
-        <label style="font-size:12px; color:var(--inkSoft); display:block; margin-bottom:6px;">USDOT Commercial Fleet</label>
+        <label style="font-size:12px; color:var(--inkSoft); display:block; margin-bottom:6px;">Fleet &amp; Safety Triggers (24m)</label>
         <select id="fleetFilter">
           <option value="all">All Accounts</option>
           <option value="any">Active USDOT Fleet (1+ Units)</option>
           <option value="heavy">Heavy Fleet (5+ Power Units)</option>
-          <option value="oos_crash">OOS / Crash Flagged Only (24m)</option>
+          <option value="oos_crash">FMCSA OOS / Crash Flagged (24m)</option>
+          <option value="dosh_any">WA DOSH Inspected (24m)</option>
+          <option value="dosh_reactive">WA DOSH Reactive Only (Accident/Complaint)</option>
           <option value="cargo">Construction / Heavy Mach. Cargo</option>
         </select>
       </div>
@@ -210,7 +215,7 @@
   </div>
 
   <div style="margin-top:20px; font-size:11.5px; color:var(--inkSoft); line-height:1.65;">
-    Entity names, principals, USDOT numbers, and direct contact numbers are withheld on the public schedule. Primary GL filings of $10M+ are excluded to focus strictly on middle-market accounts. Click any row to inspect license tenure, latest public works award date, commercial fleet exposure, 24-month FMCSA OOS/crash safety metrics, and surety bond details. Estimated premium and commission pools are conservative multi-line models incorporating primary GL limits, public works tiers, carrier class, and FMCSA power unit counts. Data sourced from Washington State L&amp;I statutory filings, Public Works contract registries, and USDOT/FMCSA safety records. For exclusive territory feeds or co-broker placement inquiries, contact <span class="mono">desk@searsmontrisk.com</span>.
+    Entity names, principals, USDOT numbers, and direct contact numbers are withheld on the public schedule. Primary GL filings of $10M+ are excluded to focus strictly on middle-market accounts. Click any row to inspect license tenure, latest public works award date, commercial fleet exposure, 24-month FMCSA OOS/crash and WA DOSH safety metrics, and surety bond details. Estimated premium and commission pools are conservative multi-line models incorporating primary GL limits, public works tiers, carrier class, and FMCSA power unit counts. Data sourced from Washington State L&amp;I statutory filings, Public Works contract registries, USDOT/FMCSA safety records, and WA DOSH / OSHA inspection logs. For exclusive territory feeds or co-broker placement inquiries, contact <span class="mono">desk@searsmontrisk.com</span>.
   </div>
 </div>
 
@@ -304,9 +309,13 @@ function getFiltered(){
     const units = Number(r.power_units || 0);
     const oosCount = Number(r.vehicle_oos_count || 0);
     const crashCount = Number(r.crash_count_24m || 0);
+    const doshInsp = Number(r.dosh_insp_24m || 0);
+    const doshReactive = Number(r.dosh_reactive_24m || 0);
     if(fleet === "any" && units < 1) return false;
     if(fleet === "heavy" && units < 5) return false;
     if(fleet === "oos_crash" && oosCount < 1 && crashCount < 1) return false;
+    if(fleet === "dosh_any" && doshInsp < 1) return false;
+    if(fleet === "dosh_reactive" && doshReactive < 1) return false;
     if(fleet === "cargo" && !(r.fleet_cargo && r.fleet_cargo.trim())) return false;
     return true;
   });
@@ -385,6 +394,8 @@ function render(){
     const oosCount = Number(r.vehicle_oos_count || 0);
     const oosRate = Number(r.vehicle_oos_rate || 0);
     const crashCount = Number(r.crash_count_24m || 0);
+    const doshInsp = Number(r.dosh_insp_24m || 0);
+    const doshReactive = Number(r.dosh_reactive_24m || 0);
     const pct = Math.max(6, Math.min(100, (Math.log10(estAnnualPrem(r)) / Math.log10(maxPrem || 10)) * 100));
 
     let safetyPill = "";
@@ -394,6 +405,13 @@ function render(){
       safetyPill = `<span class="pill pill-oos">${Math.round(oosRate)}% OOS</span>`;
     } else if(crashCount > 0){
       safetyPill = `<span class="pill pill-oos">${crashCount} CRASH${crashCount === 1 ? "" : "ES"}</span>`;
+    }
+
+    let doshPill = "";
+    if(doshReactive > 0){
+      doshPill = `<span class="pill pill-dosh">DOSH REACTIVE &bull; ${doshReactive}</span>`;
+    } else if(doshInsp > 0){
+      doshPill = `<span class="pill pill-dosh-soft">DOSH &bull; ${doshInsp}</span>`;
     }
 
     const rowEl = document.createElement("div");
@@ -408,6 +426,7 @@ function render(){
           ${!hasAgency ? `<span class="pill pill-direct">UNLISTED</span>` : ""}
           ${units > 0 ? `<span class="pill pill-fleet">FLEET &bull; ${units}U</span>` : ""}
           ${safetyPill}
+          ${doshPill}
         </div>
         <div style="font-size:11.5px; color:var(--inkSoft); margin-left:34px; margin-top:4px;">${r.specialty_description || "GENERAL"} &bull; ${fmtCompact(r.insurance_amount)} GL</div>
       </div>
@@ -439,13 +458,18 @@ function render(){
         safetyDetail = `<div class="mono" style="margin-top:5px; font-size:11px; color:var(--greenDark);">24m FMCSA: 0% OOS (${inspCount} clean insp) &bull; 0 Crashes</div>`;
       }
 
+      let doshDetail = "";
+      if(doshInsp > 0){
+        doshDetail = `<div class="mono" style="margin-top:4px; font-size:11px; color:${doshReactive > 0 ? "var(--amber)" : "var(--inkSoft)"}; font-weight:${doshReactive > 0 ? "500" : "400"};">24m WA DOSH: ${doshInsp} insp (${doshReactive} reactive) &bull; Last ${r.dosh_last_date || "—"}</div>`;
+      }
+
       const det = document.createElement("div");
       det.className = "detail";
       det.innerHTML = `
         <div><div style="color:var(--inkSoft); margin-bottom:3px;">Licensed Since</div><div class="mono" style="font-weight:500;">${r.license_effective_date || "—"}</div></div>
         <div><div style="color:var(--inkSoft); margin-bottom:3px;">Latest PW Award</div><div class="mono" style="font-weight:500;">${r.last_award_date || "Private Commercial"}</div></div>
         <div><div style="color:var(--inkSoft); margin-bottom:3px;">Surety Bond</div><div style="font-weight:500;">${r.bond_company || "—"} (${fmtMoney(r.bond_amount)})</div></div>
-        <div><div style="color:var(--inkSoft); margin-bottom:3px;">USDOT Fleet &amp; Safety</div><div style="font-weight:500;">${fleetText}</div>${safetyDetail}</div>
+        <div><div style="color:var(--inkSoft); margin-bottom:3px;">Fleet &amp; Safety (24m)</div><div style="font-weight:500;">${fleetText}</div>${safetyDetail}${doshDetail}</div>
         <div><div style="color:var(--inkSoft); margin-bottom:3px;">Entity &amp; Principal</div><div><a href="mailto:desk@searsmontrisk.com?subject=Dossier%20Request%20${r.ledger_id}" style="color:var(--greenDark); font-weight:600;">Request ${r.ledger_id} Dossier &rarr;</a></div></div>
       `;
       body.appendChild(det);
