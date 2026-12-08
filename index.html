@@ -76,6 +76,50 @@
     .kpi-strip, .ticket-grid{grid-template-columns:1fr;}
   }
 </style>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  /* === SEARSMONT INSTITUTIONAL PALETTE (Space Cadet / Slate / Tan / Oxblood) === */
+  :root {
+    --paper: #141D2E !important;
+    --paperDark: #1B263B !important;
+    --ink: #F1F5F9 !important;
+    --inkSoft: #94A3B8 !important;
+    --green: #D5B893 !important;
+    --greenDark: #E2CBB0 !important;
+    --greenPale: rgba(213, 184, 147, 0.12) !important;
+    --gold: #D5B893 !important;
+    --goldPale: rgba(213, 184, 147, 0.14) !important;
+    --rule: rgba(97, 120, 145, 0.30) !important;
+    --red: #E28B8B !important;
+    --redPale: rgba(99, 32, 36, 0.55) !important;
+    --amber: #D5B893 !important;
+    --amberPale: rgba(111, 77, 56, 0.40) !important;
+    --amberInk: #D5B893 !important;
+    color-scheme: dark !important;
+  }
+
+  body { background: #141D2E !important; color: #F1F5F9 !important; }
+  .header-outer { background: #1B263B !important; border-bottom: 1px solid rgba(97, 120, 145, 0.35) !important; }
+  .kpi, .card, .table-wrap { background: #1B263B !important; border-color: rgba(97, 120, 145, 0.28) !important; }
+  .kpi-accent { background: rgba(213, 184, 147, 0.12) !important; border-color: #D5B893 !important; }
+  .head-row { background: #22304A !important; color: #D5B893 !important; }
+  .row:hover { background: #22304A !important; }
+  .detail { background: #141D2E !important; }
+  select { background: #141D2E !important; color: #F1F5F9 !important; border-color: rgba(97, 120, 145, 0.38) !important; }
+  .btn { background: #D5B893 !important; color: #141D2E !important; border-color: #D5B893 !important; font-weight: 700 !important; }
+  .btn:hover { background: #E2CBB0 !important; }
+  .ios-slider { background: #141D2E !important; }
+  .ios-switch input:checked + .ios-slider { background: #D5B893 !important; border-color: #D5B893 !important; }
+  .pill-oos { background: #632024 !important; color: #F3B3B3 !important; border: 1px solid rgba(180, 68, 74, 0.5); }
+  .pill-dosh { background: #6F4D38 !important; color: #F5E5D5 !important; }
+  .pill-fleet { color: #D5B893 !important; border-color: rgba(213, 184, 147, 0.35) !important; }
+  .pill-lock { color: #CBD5E1 !important; background: #22304A !important; border-color: rgba(97, 120, 145, 0.45) !important; }
+
+  /* Map z-index & focus fixes */
+  #srMapCard { position: relative !important; z-index: 1 !important; isolation: isolate !important; }
+  .leaflet-interactive:focus { outline: none !important; }
+</style>
 </head>
 <body>
 
@@ -511,6 +555,260 @@ async function init(){
 });
 
 init();
+</script>
+<script>
+// === SEARSMONT 39-COUNTY WASHINGTON HEATMAP ===
+(function initWaCountyHeatmap() {
+  const CITY_TO_COUNTY = {
+    "SEATTLE":"King","BELLEVUE":"King","KENT":"King","RENTON":"King","FEDERAL WAY":"King","KIRKLAND":"King",
+    "AUBURN":"King","REDMOND":"King","SAMMAMISH":"King","SHORELINE":"King","BURIEN":"King","BOTHELL":"King",
+    "ISSAQUAH":"King","DES MOINES":"King","SEATAC":"King","MAPLE VALLEY":"King","MERCER ISLAND":"King",
+    "KENMORE":"King","WOODINVILLE":"King","COVINGTON":"King","SNOQUALMIE":"King","TUKWILA":"King",
+    "ENUMCLAW":"King","NEWCASTLE":"King","NORTH BEND":"King","DUVALL":"King","BLACK DIAMOND":"King","CARNATION":"King",
+    "TACOMA":"Pierce","LAKEWOOD":"Pierce","PUYALLUP":"Pierce","UNIVERSITY PLACE":"Pierce","BONNEY LAKE":"Pierce",
+    "SPANAWAY":"Pierce","GRAHAM":"Pierce","GIG HARBOR":"Pierce","SUMNER":"Pierce","EDGEWOOD":"Pierce",
+    "FIFE":"Pierce","MILTON":"Pierce","ORTING":"Pierce","ROY":"Pierce","EATONVILLE":"Pierce","BUCKLEY":"Pierce",
+    "EVERETT":"Snohomish","MARYSVILLE":"Snohomish","EDMONDS":"Snohomish","LYNNWOOD":"Snohomish",
+    "LAKE STEVENS":"Snohomish","MUKILTEO":"Snohomish","MONROE":"Snohomish","ARLINGTON":"Snohomish",
+    "MILL CREEK":"Snohomish","MOUNTLAKE TERRACE":"Snohomish","SNOHOMISH":"Snohomish","STANWOOD":"Snohomish",
+    "SPOKANE":"Spokane","SPOKANE VALLEY":"Spokane","CHENEY":"Spokane","LIBERTY LAKE":"Spokane","AIRWAY HEIGHTS":"Spokane",
+    "VANCOUVER":"Clark","CAMAS":"Clark","BATTLE GROUND":"Clark","WASHOUGAL":"Clark","RIDGEFIELD":"Clark","WOODLAND":"Clark",
+    "OLYMPIA":"Thurston","LACEY":"Thurston","TUMWATER":"Thurston","YELM":"Thurston","TENINO":"Thurston",
+    "BELLINGHAM":"Whatcom","FERNDALE":"Whatcom","LYNDEN":"Whatcom","BLAINE":"Whatcom",
+    "YAKIMA":"Yakima","SUNNYSIDE":"Yakima","GRANDVIEW":"Yakima","TOPPENISH":"Yakima","SELAH":"Yakima","UNION GAP":"Yakima",
+    "KENNEWICK":"Benton","RICHLAND":"Benton","WEST RICHLAND":"Benton","PROSSER":"Benton",
+    "PASCO":"Franklin","CONNELL":"Franklin",
+    "BREMERTON":"Kitsap","BAINBRIDGE ISLAND":"Kitsap","PORT ORCHARD":"Kitsap","POULSBO":"Kitsap","SILVERDALE":"Kitsap",
+    "MOUNT VERNON":"Skagit","ANACORTES":"Skagit","BURLINGTON":"Skagit","SEDRO-WOOLLEY":"Skagit",
+    "LONGVIEW":"Cowlitz","KELSO":"Cowlitz","KALAMA":"Cowlitz",
+    "WENATCHEE":"Chelan","CHELAN":"Chelan","LEAVENWORTH":"Chelan","CASHMERE":"Chelan",
+    "EAST WENATCHEE":"Douglas","MOSES LAKE":"Grant","EPHRATA":"Grant","QUINCY":"Grant",
+    "WALLA WALLA":"Walla Walla","COLLEGE PLACE":"Walla Walla","PULLMAN":"Whitman","COLFAX":"Whitman",
+    "CENTRALIA":"Lewis","CHEHALIS":"Lewis","ELLENSBURG":"Kittitas","CLE ELUM":"Kittitas",
+    "PORT ANGELES":"Clallam","SEQUIM":"Clallam","FORKS":"Clallam","PORT TOWNSEND":"Jefferson",
+    "ABERDEEN":"Grays Harbor","HOQUIAM":"Grays Harbor","MONTESANO":"Grays Harbor","OCEAN SHORES":"Grays Harbor",
+    "OAK HARBOR":"Island","COUPEVILLE":"Island","SHELTON":"Mason","FRIDAY HARBOR":"San Juan",
+    "CLARKSTON":"Asotin","OTHELLO":"Adams","COLVILLE":"Stevens","OMAK":"Okanogan","BREWSTER":"Okanogan",
+    "GOLDENDALE":"Klickitat","WHITE SALMON":"Klickitat","STEVENSON":"Skamania","RAYMOND":"Pacific","LONG BEACH":"Pacific"
+  };
+
+  let MAP = null;
+  let GEO_LAYER = null;
+  let GEO_DATA = null;
+  let SELECTED_COUNTY = "ALL";
+  let HEAT_METRIC = "count"; // "count" | "prem"
+  let MAP_OPEN = true;
+
+  function resolveCounty(r) {
+    if (r.county && r.county.trim()) return r.county.replace(/\s+county$/i, "").trim();
+    const city = (r.city || "").trim().toUpperCase();
+    return CITY_TO_COUNTY[city] || null;
+  }
+
+  const st = document.createElement("style");
+  st.textContent = `
+    #srMapCard {
+      background: #1B263B; border: 1px solid rgba(97, 120, 145, 0.28);
+      border-radius: 6px; margin-bottom: 24px; overflow: hidden;
+    }
+    #srMapHeader {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 12px 16px; border-bottom: 1px solid rgba(97, 120, 145, 0.22);
+      background: rgba(20, 29, 46, 0.65);
+    }
+    .sr-map-title {
+      font-size: 11px; font-weight: 600; letter-spacing: 0.08em;
+      text-transform: uppercase; color: #D5B893; display: flex; align-items: center; gap: 8px;
+    }
+    .sr-map-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .sr-map-btn {
+      background: transparent; color: #94A3B8; border: 1px solid rgba(97, 120, 145, 0.35);
+      border-radius: 4px; padding: 4px 10px; font-size: 11px; font-weight: 600; cursor: pointer;
+      font-family: 'IBM Plex Sans', sans-serif;
+    }
+    .sr-map-btn.active { background: rgba(213, 184, 147, 0.16); color: #D5B893; border-color: #D5B893; }
+    .sr-map-btn:hover { color: #fff; border-color: rgba(213, 184, 147, 0.6); }
+    #srMapContainer { height: 340px; width: 100%; background: #141D2E; }
+    #srMapContainer.collapsed { display: none; }
+    .leaflet-container { background: #141D2E !important; font-family: 'IBM Plex Sans', sans-serif !important; }
+    .sr-tooltip {
+      background: #141D2E !important; border: 1px solid rgba(213, 184, 147, 0.45) !important;
+      color: #F1F5F9 !important; border-radius: 6px !important; padding: 8px 11px !important;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.55) !important; font-size: 12px !important;
+    }
+    .sr-tooltip::before { display: none !important; }
+    .sr-legend { display: flex; align-items: center; gap: 5px; font-size: 11px; color: #94A3B8; }
+    .sr-swatch { width: 13px; height: 9px; border-radius: 2px; display: inline-block; }
+  `;
+  document.head.appendChild(st);
+
+  // Insert right above the #banner / table
+  const bannerEl = document.getElementById("banner");
+  const card = document.createElement("div");
+  card.id = "srMapCard";
+  card.innerHTML = `
+    <div id="srMapHeader">
+      <div class="sr-map-title mono">
+        <span>WA 39-County Concentration Heatmap</span>
+        <span id="srCountyBadge" style="color:#94A3B8; font-weight:400; text-transform:none; letter-spacing:0;">· Click any county to filter</span>
+      </div>
+      <div class="sr-map-controls">
+        <div class="sr-legend">
+          <span>Low</span>
+          <span class="sr-swatch" style="background:#283B5A;"></span>
+          <span class="sr-swatch" style="background:#4A6583;"></span>
+          <span class="sr-swatch" style="background:#B5946B;"></span>
+          <span class="sr-swatch" style="background:#8C2D33;"></span>
+          <span>High</span>
+        </div>
+        <button class="sr-map-btn" id="srClearCounty" style="display:none; color:#D5B893; border-color:#D5B893;">Clear County ✕</button>
+        <button class="sr-map-btn active" id="srMetricCount">By Accounts</button>
+        <button class="sr-map-btn" id="srMetricPrem">By Est. Premium</button>
+        <button class="sr-map-btn" id="srMapToggle">Hide Map</button>
+      </div>
+    </div>
+    <div id="srMapContainer"></div>
+  `;
+  bannerEl.parentNode.insertBefore(card, bannerEl);
+
+  document.getElementById("srClearCounty").onclick = () => {
+    SELECTED_COUNTY = "ALL";
+    render();
+  };
+  document.getElementById("srMetricCount").onclick = () => {
+    HEAT_METRIC = "count";
+    document.getElementById("srMetricCount").classList.add("active");
+    document.getElementById("srMetricPrem").classList.remove("active");
+    updateHeatmap();
+  };
+  document.getElementById("srMetricPrem").onclick = () => {
+    HEAT_METRIC = "prem";
+    document.getElementById("srMetricPrem").classList.add("active");
+    document.getElementById("srMetricCount").classList.remove("active");
+    updateHeatmap();
+  };
+  document.getElementById("srMapToggle").onclick = () => {
+    MAP_OPEN = !MAP_OPEN;
+    document.getElementById("srMapContainer").classList.toggle("collapsed", !MAP_OPEN);
+    document.getElementById("srMapToggle").textContent = MAP_OPEN ? "Hide Map" : "Show Map";
+    if (MAP_OPEN && MAP) setTimeout(() => MAP.invalidateSize(), 60);
+  };
+
+  function getHeatColor(val, maxVal) {
+    if (!val || maxVal <= 0) return "#1B263B";
+    const ratio = val / maxVal;
+    if (ratio >= 0.65) return "#8C2D33";
+    if (ratio >= 0.35) return "#B5946B";
+    if (ratio >= 0.12) return "#4A6583";
+    return "#283B5A";
+  }
+
+  // Hook into existing getFiltered() and render()
+  const _origGetFiltered = window.getFiltered;
+  window.getFiltered = function() {
+    const base = _origGetFiltered();
+    if (SELECTED_COUNTY === "ALL") return base;
+    return base.filter(r => resolveCounty(r) === SELECTED_COUNTY);
+  };
+
+  function updateHeatmap() {
+    const badge = document.getElementById("srCountyBadge");
+    const clearBtn = document.getElementById("srClearCounty");
+    if (SELECTED_COUNTY !== "ALL") {
+      badge.textContent = `· Filtered: ${SELECTED_COUNTY} County`;
+      clearBtn.style.display = "inline-block";
+    } else {
+      badge.textContent = "· Click any county to filter";
+      clearBtn.style.display = "none";
+    }
+
+    if (!MAP || !GEO_DATA) return;
+    const rows = _origGetFiltered();
+    const stats = {};
+    rows.forEach(r => {
+      const c = resolveCounty(r);
+      if (!c) return;
+      if (!stats[c]) stats[c] = { count: 0, prem: 0, es: 0, flagged: 0 };
+      stats[c].count += 1;
+      stats[c].prem += estAnnualPrem(r);
+      if (isES(r.insurance_carrier)) stats[c].es += 1;
+      if (Number(r.vehicle_oos_count || 0) > 0 || Number(r.crash_count_24m || 0) > 0 || Number(r.dosh_reactive_24m || 0) > 0) {
+        stats[c].flagged += 1;
+      }
+    });
+
+    const maxVal = Math.max(1, ...Object.values(stats).map(s => (HEAT_METRIC === "count" ? s.count : s.prem)));
+
+    if (GEO_LAYER) MAP.removeLayer(GEO_LAYER);
+    GEO_LAYER = L.geoJSON(GEO_DATA, {
+      style: feature => {
+        const name = feature.properties.NAME;
+        const s = stats[name] || { count: 0, prem: 0 };
+        const val = HEAT_METRIC === "count" ? s.count : s.prem;
+        const isSel = SELECTED_COUNTY === name;
+        return {
+          fillColor: getHeatColor(val, maxVal),
+          fillOpacity: val > 0 ? 0.88 : 0.45,
+          color: isSel ? "#D5B893" : "#141D2E",
+          weight: isSel ? 2.5 : 1
+        };
+      },
+      onEachFeature: (feature, layer) => {
+        const name = feature.properties.NAME;
+        const s = stats[name] || { count: 0, prem: 0, es: 0, flagged: 0 };
+        layer.bindTooltip(
+          `<div style="font-weight:700; color:#D5B893; margin-bottom:4px;">${name} County</div>
+           <div>Matching Accounts: <strong>${s.count.toLocaleString()}</strong></div>
+           <div>Est. Premium: <strong>${fmtCompact(s.prem)}</strong></div>
+           <div style="color:#94A3B8; font-size:11px; margin-top:3px;">E&amp;S: ${s.es} · OOS/Crash/DOSH: ${s.flagged}</div>`,
+          { sticky: true, className: "sr-tooltip" }
+        );
+        layer.on("mouseover", () => {
+          layer.setStyle({ weight: 2, color: "#D5B893" });
+          layer.bringToFront();
+        });
+        layer.on("mouseout", () => {
+          const isSel = SELECTED_COUNTY === name;
+          layer.setStyle({ weight: isSel ? 2.5 : 1, color: isSel ? "#D5B893" : "#141D2E" });
+        });
+        layer.on("click", () => {
+          SELECTED_COUNTY = (SELECTED_COUNTY === name) ? "ALL" : name;
+          render();
+        });
+      }
+    }).addTo(MAP);
+  }
+
+  const _origRender = window.render;
+  window.render = function() {
+    _origRender();
+    updateHeatmap();
+  };
+
+  MAP = L.map("srMapContainer", {
+    center: [47.35, -120.5],
+    zoom: 7,
+    minZoom: 6,
+    maxZoom: 10,
+    zoomControl: true,
+    attributionControl: false
+  });
+
+  fetch("https://raw.githubusercontent.com/plotly/datasets/master/geojson-counties-fips.json")
+    .then(r => r.json())
+    .then(geo => {
+      GEO_DATA = {
+        type: "FeatureCollection",
+        features: geo.features.filter(f => f.id && String(f.id).startsWith("53"))
+      };
+      updateHeatmap();
+    })
+    .catch(err => {
+      console.error("WA County GeoJSON load error:", err);
+      document.getElementById("srMapContainer").innerHTML =
+        `<div style="padding:40px; text-align:center; color:#94A3B8;">Unable to load WA county map layer.</div>`;
+    });
+})();
 </script>
 </body>
 </html>
