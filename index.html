@@ -810,5 +810,239 @@ init();
     });
 })();
 </script>
+<script>
+// === SEARSMONT CONTRACTOR BROKER AUTH & UNMASK MODULE ===
+(function initContractorAuth() {
+  let IS_AUTH = false;
+  let BROKER_VIEW = false;
+
+  // 1. Inject Auth Modal & Header Styles
+  const st = document.createElement("style");
+  st.textContent = `
+    .sr-auth-bar { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+    .sr-auth-btn {
+      background: transparent; color: #F1F5F9; border: 1px solid rgba(97, 120, 145, 0.45);
+      border-radius: 3px; padding: 8px 13px; font-size: 12px; font-weight: 500; cursor: pointer;
+      font-family: 'IBM Plex Sans', sans-serif; transition: border-color .15s, color .15s;
+    }
+    .sr-auth-btn:hover { border-color: #D5B893; color: #D5B893; }
+    .sr-live-dot {
+      display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:600; color:#F1F5F9;
+      margin-right: 4px;
+    }
+    .sr-live-dot::before {
+      content:""; width:8px; height:8px; border-radius:50%; background:#34D399; display:inline-block;
+    }
+    #srAuthOverlay {
+      display:none; position:fixed; inset:0; background:rgba(10,15,26,0.78); z-index:9999;
+      align-items:center; justify-content:center; padding:16px;
+    }
+    #srAuthOverlay.open { display:flex; }
+    #srAuthModal {
+      background:#1B263B; border:1px solid rgba(97,120,145,0.4); border-radius:8px;
+      width:100%; max-width:380px; padding:24px; color:#F1F5F9;
+      box-shadow:0 20px 50px rgba(0,0,0,0.6);
+    }
+    #srAuthModal input {
+      width:100%; padding:10px 12px; margin-bottom:12px; border-radius:4px;
+      background:#141D2E; border:1px solid rgba(97,120,145,0.4); color:#F1F5F9;
+      font-size:13px; font-family:'IBM Plex Sans',sans-serif;
+    }
+    #srAuthErr { color:#E28B8B; font-size:12px; margin-bottom:10px; min-height:16px; }
+  `;
+  document.head.appendChild(st);
+
+  // 2. Replace Producer # Header Block with Auth Controls
+  const headerRight = document.querySelector(".header > div:last-child");
+  const ctaLink = headerRight ? headerRight.querySelector("a.btn") : null;
+  const authBar = document.createElement("div");
+  authBar.className = "sr-auth-bar";
+  if (headerRight) {
+    headerRight.innerHTML = "";
+    headerRight.appendChild(authBar);
+    if (ctaLink) headerRight.appendChild(ctaLink);
+  }
+
+  // 3. Create Login Modal
+  const overlay = document.createElement("div");
+  overlay.id = "srAuthOverlay";
+  overlay.innerHTML = `
+    <div id="srAuthModal">
+      <div class="disp" style="font-size:20px; font-weight:600; margin-bottom:4px;">Broker Portal Login</div>
+      <div style="font-size:12px; color:#94A3B8; margin-bottom:18px;">Sign in to unmask WA contractor entities, principals, phones, and USDOT numbers.</div>
+      <form id="srAuthForm">
+        <input type="email" id="srEmail" placeholder="Broker email" required autocomplete="email" />
+        <input type="password" id="srPass" placeholder="Password" required autocomplete="current-password" />
+        <div id="srAuthErr"></div>
+        <div style="display:flex; gap:10px; justify-content:flex-end;">
+          <button type="button" class="sr-auth-btn" id="srCancelAuth">Cancel</button>
+          <button type="submit" class="btn" id="srSubmitAuth">Sign In</button>
+        </div>
+      </form>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+
+  document.getElementById("srCancelAuth").onclick = () => overlay.classList.remove("open");
+  overlay.addEventListener("click", e => { if (e.target === overlay) overlay.classList.remove("open"); });
+
+  function renderAuthBar() {
+    const winLabel = document.getElementById("windowLabel");
+    const firstHead = document.querySelector(".head-row > div:first-child");
+
+    if (IS_AUTH && BROKER_VIEW) {
+      authBar.innerHTML = `
+        <span class="sr-live-dot">Broker View</span>
+        <button class="sr-auth-btn" id="srTogglePublic">Preview Public</button>
+        <button class="sr-auth-btn" id="srSignOut">Sign Out</button>
+      `;
+      if (winLabel) winLabel.textContent = "Broker Portal Active • Unmasked Entities";
+      if (firstHead) firstHead.textContent = "Account (Unmasked)";
+    } else if (IS_AUTH && !BROKER_VIEW) {
+      authBar.innerHTML = `
+        <button class="sr-auth-btn" id="srTogglePublic" style="border-color:#D5B893; color:#D5B893;">Return to Broker View</button>
+        <button class="sr-auth-btn" id="srSignOut">Sign Out</button>
+      `;
+      if (winLabel) winLabel.textContent = "Public Preview Mode • Masked Entities";
+      if (firstHead) firstHead.textContent = "Account (Masked)";
+    } else {
+      authBar.innerHTML = `<button class="sr-auth-btn" id="srOpenLogin">Broker Login</button>`;
+      if (winLabel) winLabel.textContent = "Live Supabase Feed • Masked Entities";
+      if (firstHead) firstHead.textContent = "Account (Masked)";
+    }
+
+    const openBtn = document.getElementById("srOpenLogin");
+    if (openBtn) openBtn.onclick = () => {
+      document.getElementById("srAuthErr").textContent = "";
+      overlay.classList.add("open");
+      document.getElementById("srEmail").focus();
+    };
+
+    const toggleBtn = document.getElementById("srTogglePublic");
+    if (toggleBtn) toggleBtn.onclick = () => {
+      BROKER_VIEW = !BROKER_VIEW;
+      renderAuthBar();
+      loadSchedule(BROKER_VIEW);
+    };
+
+    const signOutBtn = document.getElementById("srSignOut");
+    if (signOutBtn) signOutBtn.onclick = async () => {
+      await sb.auth.signOut();
+      IS_AUTH = false;
+      BROKER_VIEW = false;
+      renderAuthBar();
+      loadSchedule(false);
+    };
+  }
+
+  // 4. Fetch either Master (wa_contractor_leads) or Teaser (wa_public_teaser)
+  async function loadSchedule(useMaster) {
+    document.getElementById("tableBody").innerHTML =
+      `<div class="status-box mono">Loading ${useMaster ? "unmasked broker" : "public"} schedule…</div>`;
+
+    let fetched = [];
+    let from = 0;
+    const pageSize = 1000;
+    const tableName = useMaster ? "wa_contractor_leads" : "wa_public_teaser";
+
+    while (true) {
+      let q = sb.from(tableName).select("*").range(from, from + pageSize - 1);
+      if (useMaster) {
+        q = q.gte("insurance_amount", 1000000).lt("insurance_amount", 10000000);
+      }
+      const { data, error } = await q;
+      if (error) {
+        document.getElementById("tableBody").innerHTML =
+          `<div class="status-box mono" style="color:var(--red);">Unable to load ${tableName}: ${error.message}</div>`;
+        return;
+      }
+      if (!data || !data.length) break;
+      fetched = fetched.concat(data);
+      if (data.length < pageSize) break;
+      from += pageSize;
+    }
+
+    if (useMaster) {
+      const seen = new Map();
+      fetched.forEach(r => {
+        const key = r.contractor_license_number || r.business_name;
+        if (!seen.has(key)) {
+          r.ledger_id = r.business_name || r.contractor_license_number;
+          seen.set(key, r);
+        }
+      });
+      fetched = Array.from(seen.values());
+    }
+
+    ALL_ROWS = fetched.sort((a, b) => estAnnualPrem(b) - estAnnualPrem(a));
+    expandedId = null;
+    render();
+  }
+
+  // 5. Enhance Expanded Detail Panel with Unmasked Principal, Phone, Address & USDOT
+  const _prevRender = window.render;
+  window.render = function() {
+    _prevRender();
+    if (!BROKER_VIEW || !expandedId) return;
+
+    const r = ALL_ROWS.find(x => x.ledger_id === expandedId);
+    const det = document.querySelector(".detail");
+    if (!r || !det) return;
+
+    const cols = det.querySelectorAll(":scope > div");
+    if (cols.length >= 5) {
+      const phone = r.phone_number ? `<a href="tel:${r.phone_number}" style="color:#D5B893; text-decoration:none; font-weight:600;">${r.phone_number}</a>` : "—";
+      const addr = [r.address, r.city, r.state, r.zip_code].filter(Boolean).join(", ");
+      const usdot = r.usdot_number ? ` &bull; USDOT #${r.usdot_number}` : "";
+      cols[4].innerHTML = `
+        <div style="color:var(--inkSoft); margin-bottom:3px;">Principal &amp; Contact</div>
+        <div style="font-weight:600; color:#F1F5F9;">${r.principal_name || "—"}</div>
+        <div class="mono" style="font-size:11.5px; margin-top:2px;">${phone}</div>
+        <div style="font-size:11px; color:var(--inkSoft); margin-top:3px;">${addr}</div>
+        <div class="mono" style="font-size:10.5px; color:#94A3B8; margin-top:3px;">Lic #${r.contractor_license_number || "—"}${usdot}</div>
+      `;
+    }
+  };
+
+  // 6. Handle Login Form Submit
+  document.getElementById("srAuthForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const errEl = document.getElementById("srAuthErr");
+    const btn = document.getElementById("srSubmitAuth");
+    errEl.textContent = "";
+    btn.disabled = true;
+    btn.textContent = "Signing in…";
+
+    const email = document.getElementById("srEmail").value.trim();
+    const password = document.getElementById("srPass").value;
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+
+    btn.disabled = false;
+    btn.textContent = "Sign In";
+
+    if (error) {
+      errEl.textContent = error.message;
+      return;
+    }
+
+    IS_AUTH = true;
+    BROKER_VIEW = true;
+    overlay.classList.remove("open");
+    renderAuthBar();
+    loadSchedule(true);
+  });
+
+  // 7. Check Existing Session on Load
+  renderAuthBar();
+  sb.auth.getSession().then(({ data }) => {
+    if (data && data.session) {
+      IS_AUTH = true;
+      BROKER_VIEW = true;
+      renderAuthBar();
+      loadSchedule(true);
+    }
+  });
+})();
+</script>
 </body>
 </html>
