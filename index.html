@@ -1587,5 +1587,193 @@ init();
   };
 })();
 </script>
+<script>
+// === SEARSMONT INTERACTIVE PRICING MODAL & HEADER UPDATE ===
+(function initPricingModal() {
+  // 1. Update Header Button Text
+  const accessBtn = document.querySelector(".header a.btn, .header button.btn, .sr-auth-bar + .btn, .header > div:last-child > .btn");
+  if (accessBtn) {
+    accessBtn.textContent = "Request Access";
+    accessBtn.href = "#";
+    accessBtn.removeAttribute("target");
+  }
+
+  // 2. Inject Modal Styles
+  const st = document.createElement("style");
+  st.textContent = `
+    #srPriceOverlay {
+      display: none; position: fixed; inset: 0; background: rgba(10, 15, 26, 0.82);
+      z-index: 10000; align-items: center; justify-content: center; padding: 16px;
+      backdrop-filter: blur(3px);
+    }
+    #srPriceOverlay.open { display: flex; }
+    #srPriceModal {
+      background: #141D2E; border: 1px solid rgba(213, 184, 147, 0.35);
+      border-radius: 8px; width: 100%; max-width: 820px; padding: 24px; color: #F1F5F9;
+      box-shadow: 0 25px 60px rgba(0,0,0,0.7); position: relative;
+    }
+    #srPriceClose {
+      position: absolute; right: 18px; top: 16px; background: none; border: none;
+      color: #94A3B8; font-size: 18px; cursor: pointer; transition: color .15s;
+    }
+    #srPriceClose:hover { color: #D5B893; }
+
+    .sr-price-header { text-align: center; margin-bottom: 22px; }
+    .sr-price-title {
+      font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.12em;
+      color: #D5B893; text-transform: uppercase; margin-bottom: 4px; font-weight: 600;
+    }
+    .sr-price-subtitle { font-size: 12px; color: #94A3B8; }
+
+    .sr-price-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 20px;
+    }
+    @media (max-width: 768px) {
+      .sr-price-grid { grid-template-columns: 1fr; }
+    }
+
+    .sr-price-card {
+      background: #1B263B; border: 1px solid rgba(97, 120, 145, 0.3); border-radius: 6px;
+      padding: 18px; display: flex; flex-direction: column; position: relative;
+    }
+    .sr-price-card.featured {
+      border: 1px solid #D5B893; box-shadow: 0 4px 20px rgba(213, 184, 147, 0.12);
+    }
+    .sr-badge-pop {
+      position: absolute; top: -10px; left: 50%; transform: translateX(-50%);
+      background: #D5B893; color: #141D2E; font-size: 9px; font-weight: 700;
+      font-family: 'IBM Plex Mono', monospace; padding: 2px 9px; border-radius: 10px;
+      letter-spacing: 0.05em; text-transform: uppercase;
+    }
+
+    .sr-tier-name {
+      font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 600;
+      color: #D5B893; letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 6px;
+    }
+    .sr-price-val { font-size: 28px; font-weight: 700; color: #F1F5F9; line-height: 1; }
+    .sr-price-mo { font-size: 12px; color: #94A3B8; font-weight: 400; }
+    .sr-price-term { font-size: 10px; color: #64748B; margin-top: 3px; font-family: 'IBM Plex Mono', monospace; }
+
+    .sr-unlock-pill {
+      display: inline-block; font-family: 'IBM Plex Mono', monospace; font-size: 10px;
+      background: rgba(213, 184, 147, 0.12); color: #D5B893; border: 1px solid rgba(213, 184, 147, 0.3);
+      padding: 3px 8px; border-radius: 4px; margin: 10px 0 14px 0; font-weight: 500;
+    }
+
+    .sr-features-list { list-style: none; padding: 0; margin: 0 0 18px 0; font-size: 11.5px; line-height: 1.5; color: #CBD5E1; }
+    .sr-features-list li { margin-bottom: 7px; display: flex; align-items: flex-start; gap: 7px; }
+    .sr-features-list li::before { content: "✓"; color: #34D399; font-weight: bold; }
+
+    .sr-tier-btn {
+      margin-top: auto; width: 100%; padding: 8px 12px; border-radius: 4px;
+      font-size: 11.5px; font-weight: 600; font-family: 'IBM Plex Sans', sans-serif;
+      cursor: pointer; text-align: center; border: 1px solid rgba(213, 184, 147, 0.45);
+      background: transparent; color: #F1F5F9; transition: all .15s; text-decoration: none;
+    }
+    .sr-tier-btn:hover { border-color: #D5B893; color: #D5B893; }
+    .sr-tier-btn.btn-solid {
+      background: #D5B893; color: #141D2E; border-color: #D5B893;
+    }
+    .sr-tier-btn.btn-solid:hover { background: #E5C9A3; }
+
+    .sr-price-footer {
+      text-align: center; font-family: 'IBM Plex Mono', monospace; font-size: 10px;
+      color: #64748B; border-top: 1px solid rgba(97, 120, 145, 0.2); padding-top: 12px;
+    }
+  `;
+  document.head.appendChild(st);
+
+  // 3. Create and Append Modal Markup
+  const overlay = document.createElement("div");
+  overlay.id = "srPriceOverlay";
+  overlay.innerHTML = `
+    <div id="srPriceModal">
+      <button type="button" id="srPriceClose">✕</button>
+      <div class="sr-price-header">
+        <div class="sr-price-title">Searsmont Risk — Terminal Access &amp; Tiers</div>
+        <div class="sr-price-subtitle">Monthly rolling credits • Unlocked accounts remain permanently accessible in your vault</div>
+      </div>
+
+      <div class="sr-price-grid">
+        <!-- Producer Card -->
+        <div class="sr-price-card">
+          <div class="sr-tier-name">Producer</div>
+          <div>
+            <span class="sr-price-val">$249</span><span class="sr-price-mo">/mo</span>
+            <div class="sr-price-term">Monthly subscription</div>
+          </div>
+          <div>
+            <span class="sr-unlock-pill">15 Account Unlocks / mo</span>
+          </div>
+          <ul class="sr-features-list">
+            <li>Full WA renewal &amp; safety radar</li>
+            <li>15 permanent account unlocks</li>
+            <li>Broker Hunting Card &amp; Call Wedge</li>
+            <li>CSV export of unlocked accounts</li>
+          </ul>
+          <a href="mailto:access@searsmontrisk.com?subject=Searsmont Risk - Request Producer Access" class="sr-tier-btn">Request Producer Access</a>
+        </div>
+
+        <!-- Desk Card (Featured) -->
+        <div class="sr-price-card featured">
+          <div class="sr-badge-pop">Most Popular</div>
+          <div class="sr-tier-name">Desk</div>
+          <div>
+            <span class="sr-price-val">$699</span><span class="sr-price-mo">/mo</span>
+            <div class="sr-price-term">Monthly subscription</div>
+          </div>
+          <div>
+            <span class="sr-unlock-pill" style="background:rgba(213,184,147,0.18);">50 Account Unlocks / mo</span>
+          </div>
+          <ul class="sr-features-list">
+            <li>Everything in Producer</li>
+            <li>50 monthly rolling unlocks</li>
+            <li>⚡ 2+ Clocks Distress Stack filter</li>
+            <li>Shared team vault &amp; CSV export</li>
+          </ul>
+          <a href="mailto:access@searsmontrisk.com?subject=Searsmont Risk - Request Desk Access" class="sr-tier-btn btn-solid">Request Desk Access</a>
+        </div>
+
+        <!-- MGA / Program Card -->
+        <div class="sr-price-card">
+          <div class="sr-tier-name">Program / MGA</div>
+          <div>
+            <span class="sr-price-val">$1,899</span><span class="sr-price-mo">/mo</span>
+            <div class="sr-price-term">Billed quarterly</div>
+          </div>
+          <div>
+            <span class="sr-unlock-pill" style="background:rgba(97,120,145,0.15); color:#CBD5E1; border-color:rgba(97,120,145,0.3);">Unlimited Territory Access</span>
+          </div>
+          <ul class="sr-features-list">
+            <li>Full unmasked WA state ledger</li>
+            <li>Uncapped CSV exports for brokers</li>
+            <li>Custom underwriting clock alerts</li>
+            <li>Multi-seat MGA onboarding</li>
+          </ul>
+          <a href="mailto:access@searsmontrisk.com?subject=Searsmont Risk - Book MGA Walkthrough" class="sr-tier-btn">Book MGA Walkthrough</a>
+        </div>
+      </div>
+
+      <div class="sr-price-footer">
+        Unused monthly credits reset on the 1st. Previously unlocked accounts remain in your vault forever.
+      </div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+
+  // 4. Click Handlers
+  const openModal = (e) => {
+    e.preventDefault();
+    overlay.classList.add("open");
+  };
+  const closeModal = () => overlay.classList.remove("open");
+
+  if (accessBtn) accessBtn.addEventListener("click", openModal);
+  document.getElementById("srPriceClose").addEventListener("click", closeModal);
+  overlay.addEventListener("click", (e) => {
+    if (e.target === overlay) closeModal();
+  });
+})();
+</script>
 </body>
 </html>
