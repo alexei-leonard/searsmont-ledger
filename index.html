@@ -1314,5 +1314,278 @@ init();
   updateMoreBadge(false);
 })();
 </script>
+<script>
+// === SEARSMONT 2+ CLOCKS TOGGLE, CSV EXPORT & BROKER HUNTING CARD ===
+(function initHuntingCardAndClocks() {
+  const isBrokerView = () => !!document.querySelector(".sr-live-dot");
+
+  // 1. Styles
+  const st = document.createElement("style");
+  st.textContent = `
+    #srClocksBtn, #srExportCsvBtn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 12px; border-radius: 4px; font-size: 12px; font-weight: 600;
+      cursor: pointer; font-family: 'IBM Plex Sans', sans-serif;
+      background: #141D2E; color: #F1F5F9; border: 1px solid rgba(97, 120, 145, 0.45);
+      transition: all .15s; white-space: nowrap;
+    }
+    #srClocksBtn:hover, #srExportCsvBtn:hover { border-color: #D5B893; color: #D5B893; }
+    #srClocksBtn.active {
+      background: rgba(155, 44, 44, 0.28); color: #FCA5A5; border-color: #E28B8B;
+    }
+    #srExportCsvBtn.locked { opacity: 0.55; cursor: not-allowed; }
+
+    .sr-hunt-card {
+      grid-column: 1 / -1; margin-top: 14px; padding: 14px 16px;
+      background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(213, 184, 147, 0.35);
+      border-left: 3px solid #D5B893; border-radius: 5px;
+    }
+    .sr-hunt-top {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; flex-wrap: wrap; margin-bottom: 10px;
+    }
+    .sr-hunt-title {
+      font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.08em;
+      text-transform: uppercase; color: #D5B893; font-weight: 600;
+    }
+    .sr-hunt-badges { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .sr-diff-badge {
+      font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; padding: 3px 8px;
+      border-radius: 3px; font-weight: 600;
+    }
+    .sr-diff-high { background: rgba(155,44,44,0.25); color: #FCA5A5; border: 1px solid rgba(226,139,139,0.4); }
+    .sr-diff-med  { background: rgba(213,184,147,0.16); color: #D5B893; border: 1px solid rgba(213,184,147,0.4); }
+    .sr-diff-open { background: rgba(52,211,153,0.15); color: #6EE7B7; border: 1px solid rgba(52,211,153,0.4); }
+
+    .sr-hunt-wedge {
+      font-size: 12.5px; line-height: 1.55; color: #E2E8F0;
+      background: #141D2E; border: 1px solid rgba(97,120,145,0.25);
+      border-radius: 4px; padding: 10px 12px; margin-bottom: 10px;
+    }
+    .sr-hunt-footer {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+    .sr-clock-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+    .sr-clock-pill {
+      font-family: 'IBM Plex Mono', monospace; font-size: 10px; padding: 2px 7px;
+      border-radius: 3px; background: rgba(97,120,145,0.2); color: #CBD5E1;
+      border: 1px solid rgba(97,120,145,0.35);
+    }
+    .sr-copy-btn {
+      background: #D5B893; color: #141D2E; border: none; border-radius: 3px;
+      padding: 6px 12px; font-size: 11.5px; font-weight: 600; cursor: pointer;
+      font-family: 'IBM Plex Sans', sans-serif;
+    }
+    .sr-copy-btn:hover { opacity: 0.9; }
+    .sr-hunt-locked {
+      grid-column: 1 / -1; margin-top: 12px; padding: 11px 14px;
+      background: rgba(15, 23, 42, 0.5); border: 1px dashed rgba(213, 184, 147, 0.35);
+      border-radius: 5px; display: flex; align-items: center; justify-content: space-between;
+      font-size: 12px; color: #94A3B8;
+    }
+  `;
+  document.head.appendChild(st);
+
+  // 2. Clock Scoring Engine
+  const ES_REGEX = /(scottsdale|kinsale|nautilus|evanston|admiral|markel|crum|burlington|colony|james river|mesa|hudson|starstone|axis|hiscox|lloyd|surplus|specialty|excess|united specialty|mt\. hawley|arch specialty|trisura|clear blue)/i;
+  const MEGA_BROKER_REGEX = /(ima\b|hub\b|gallagher|marsh|usi\b|aon\b|willis|wtw\b|lockton|alliant|brown & brown|parker smith|acrisure|assuredpartners|risk strategies|nfp\b)/i;
+
+  function getClocks(r) {
+    const clocks = [];
+    const d = typeof daysUntil === "function" ? daysUntil(r.insurance_expiration_date) : null;
+    if (d !== null && d >= 0 && d <= 120) {
+      clocks.push(d < 60 ? `Urgent X-Date (${d}d)` : `Golden X-Date (${d}d)`);
+    }
+    if (ES_REGEX.test(r.insurance_carrier || "")) {
+      clocks.push("E&S / Surplus Paper");
+    }
+    const crashes = Number(r.crash_count_24m || 0);
+    const oosRate = Number(r.vehicle_oos_rate || 0);
+    const oosCnt  = Number(r.vehicle_oos_count || 0);
+    if (crashes > 0 || oosRate >= 20 || oosCnt >= 2) {
+      clocks.push(crashes > 0 ? `FMCSA (${crashes} Crash / ${oosRate}% OOS)` : `FMCSA (${oosRate}% OOS)`);
+    }
+    const doshR = Number(r.dosh_reactive_24m || 0);
+    if (doshR > 0) {
+      clocks.push(`WA DOSH (${doshR} Reactive)`);
+    }
+    return clocks;
+  }
+
+  function getDifficulty(agency) {
+    const a = (agency || "").trim();
+    if (!a || a === "—" || a.toLowerCase() === "none") {
+      return { cls: "sr-diff-open", label: "OPEN DOOR • Unlisted Agency" };
+    }
+    if (MEGA_BROKER_REGEX.test(a)) {
+      return { cls: "sr-diff-high", label: "HIGH DIFFICULTY • National Mega-Broker" };
+    }
+    return { cls: "sr-diff-med", label: "MODERATE • Regional / Independent" };
+  }
+
+  function buildWedge(r, clocks) {
+    const carrier = r.insurance_carrier || "their incumbent carrier";
+    const agency = r.insurance_agency || "their current broker";
+    const d = typeof daysUntil === "function" ? daysUntil(r.insurance_expiration_date) : null;
+    const timing = (d !== null && d >= 0) ? `in ${d} days (${r.insurance_expiration_date})` : "upcoming";
+    const hooks = [];
+
+    if (Number(r.dosh_reactive_24m || 0) > 0) {
+      hooks.push(`${r.dosh_reactive_24m} reactive WA DOSH inspection(s)${r.dosh_last_date ? " (last " + r.dosh_last_date + ")" : ""}`);
+    }
+    if (Number(r.crash_count_24m || 0) > 0) {
+      hooks.push(`${r.crash_count_24m} FMCSA reportable crash(es)`);
+    } else if (Number(r.vehicle_oos_count || 0) > 0) {
+      hooks.push(`${r.vehicle_oos_count} roadside Out-of-Service shutdown(s) (${r.vehicle_oos_rate || 0}% OOS)`);
+    }
+    if (ES_REGEX.test(carrier)) {
+      hooks.push(`surplus lines placement on ${carrier}`);
+    }
+
+    if (hooks.length) {
+      return `Renewal with ${carrier} hits ${timing}. Lead with ${hooks.join(" + ")}—ask if ${agency} has already built a corrective-action underwriting narrative to protect their rate before renewal locks.`;
+    }
+    if (Number(r.public_works_total_volume || 0) > 0) {
+      const volM = (Number(r.public_works_total_volume) / 1e6).toFixed(1);
+      return `Active public works bidder ($${volM}M across ${r.public_works_count || 0} awards) renewing ${timing} on ${carrier}. Lead with multi-line GL/Auto/Umbrella remarketing and surety capacity alignment ahead of bid season.`;
+    }
+    return `Policy on ${carrier} expires ${timing}. Use the ${d !== null && d <= 120 ? "active renewal window" : "early pipeline window"} to benchmark primary GL limits and fleet exposure against ${agency}.`;
+  }
+
+  // 3. Inject 2+ Clocks Toggle & Export CSV Button into Command Bar
+  let clocksOnly = false;
+  const cmdRight = document.getElementById("srCmdRight");
+  const moreBtn = document.getElementById("srMoreFiltersBtn");
+  if (cmdRight && moreBtn) {
+    const clocksBtn = document.createElement("button");
+    clocksBtn.type = "button";
+    clocksBtn.id = "srClocksBtn";
+    clocksBtn.textContent = "⚡ 2+ Clocks";
+    clocksBtn.title = "Isolate accounts firing 2 or more simultaneous underwriting triggers";
+    clocksBtn.onclick = () => {
+      clocksOnly = !clocksOnly;
+      clocksBtn.classList.toggle("active", clocksOnly);
+      render();
+    };
+
+    const csvBtn = document.createElement("button");
+    csvBtn.type = "button";
+    csvBtn.id = "srExportCsvBtn";
+    csvBtn.textContent = "↓ Export CSV";
+    csvBtn.onclick = () => {
+      if (!isBrokerView()) {
+        alert("Sign in to Broker View to export unmasked contractor CSVs.");
+        return;
+      }
+      const rows = window.getFiltered();
+      if (!rows.length) return;
+      const cols = [
+        "business_name","principal_name","phone_number","address","city","state","zip_code",
+        "contractor_license_number","specialty_description","insurance_carrier","insurance_agency",
+        "insurance_amount","insurance_expiration_date","public_works_total_volume","public_works_count",
+        "usdot_number","power_units","crash_count_24m","vehicle_oos_rate","dosh_reactive_24m"
+      ];
+      const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const csv = [cols.join(","), ...rows.map(r => cols.map(c => esc(r[c])).join(","))].join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `searsmont_wa_contractors_${new Date().toISOString().slice(0,10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    };
+
+    cmdRight.insertBefore(clocksBtn, moreBtn);
+    cmdRight.appendChild(csvBtn);
+  }
+
+  // Hook Reset button to also clear 2+ Clocks
+  const resetBtn = document.getElementById("srResetFiltersBtn");
+  if (resetBtn) {
+    resetBtn.addEventListener("click", () => {
+      clocksOnly = false;
+      document.getElementById("srClocksBtn")?.classList.remove("active");
+    });
+  }
+
+  // 4. Hook 2+ Clocks into getFiltered()
+  const _prevGetFiltered = window.getFiltered;
+  window.getFiltered = function() {
+    const base = _prevGetFiltered();
+    if (!clocksOnly) return base;
+    return base.filter(r => getClocks(r).length >= 2);
+  };
+
+  // 5. Inject Hunting Card into Expanded Row & Sync CSV Lock State
+  const _prevRender = window.render;
+  window.render = function() {
+    _prevRender();
+
+    const csvBtn = document.getElementById("srExportCsvBtn");
+    if (csvBtn) {
+      const authed = isBrokerView();
+      csvBtn.classList.toggle("locked", !authed);
+      csvBtn.title = authed ? "Export filtered unmasked accounts to CSV" : "Broker View required to export CSV";
+    }
+
+    if (!expandedId) return;
+    const r = ALL_ROWS.find(x => x.ledger_id === expandedId);
+    const det = document.querySelector(".detail");
+    if (!r || !det || det.querySelector(".sr-hunt-card, .sr-hunt-locked")) return;
+
+    if (!isBrokerView()) {
+      const locked = document.createElement("div");
+      locked.className = "sr-hunt-locked";
+      locked.innerHTML = `
+        <span>🔒 <strong style="color:#E2E8F0;">Broker Hunting Card &amp; Call Wedge</strong> — Sign in to unlock incumbent difficulty, dynamic pitch wedge, and 1-click brief copy.</span>
+        <span class="mono" style="color:#D5B893; font-size:11px;">BROKER PORTAL ONLY</span>
+      `;
+      det.appendChild(locked);
+      return;
+    }
+
+    const clocks = getClocks(r);
+    const diff = getDifficulty(r.insurance_agency);
+    const wedge = buildWedge(r, clocks);
+
+    const card = document.createElement("div");
+    card.className = "sr-hunt-card";
+    card.innerHTML = `
+      <div class="sr-hunt-top">
+        <div class="sr-hunt-title">⚡ Broker Hunting Card &amp; Call Wedge</div>
+        <div class="sr-hunt-badges">
+          <span class="sr-diff-badge ${diff.cls}">${diff.label}</span>
+          <span class="sr-clock-pill" style="color:#D5B893; border-color:rgba(213,184,147,0.4);">${clocks.length} Trigger${clocks.length === 1 ? "" : "s"} Active</span>
+        </div>
+      </div>
+      <div class="sr-hunt-wedge">${wedge}</div>
+      <div class="sr-hunt-footer">
+        <div class="sr-clock-pills">
+          ${clocks.length ? clocks.map(c => `<span class="sr-clock-pill">${c}</span>`).join("") : `<span class="sr-clock-pill">Standard Renewal Monitoring</span>`}
+        </div>
+        <button type="button" class="sr-copy-btn" id="srCopyBriefBtn">Copy Call Brief</button>
+      </div>
+    `;
+    det.appendChild(card);
+
+    card.querySelector("#srCopyBriefBtn").onclick = () => {
+      const brief = [
+        `ACCOUNT: ${r.business_name || r.ledger_id} (${r.city || ""}, WA)`,
+        `PRINCIPAL: ${r.principal_name || "—"} | PHONE: ${r.phone_number || "—"}`,
+        `CARRIER / AGENCY: ${r.insurance_carrier || "—"} / ${r.insurance_agency || "Unlisted"} (${diff.label})`,
+        `X-DATE: ${r.insurance_expiration_date || "—"} | LIC: ${r.contractor_license_number || "—"}`,
+        `TRIGGERS: ${clocks.join(" • ") || "None"}`,
+        `CALL WEDGE: ${wedge}`
+      ].join("\n");
+      navigator.clipboard.writeText(brief).then(() => {
+        const b = card.querySelector("#srCopyBriefBtn");
+        b.textContent = "Copied ✓";
+        setTimeout(() => { b.textContent = "Copy Call Brief"; }, 1800);
+      });
+    };
+  };
+})();
+</script>
 </body>
 </html>
