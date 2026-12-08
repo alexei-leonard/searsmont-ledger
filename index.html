@@ -1044,5 +1044,275 @@ init();
   });
 })();
 </script>
+<script>
+// === SEARSMONT COMMAND BAR, SLIM KPI TICKER & FILTER DRAWER ===
+(function initCommandBarLayout() {
+  // 1. Inject Compact Pro-Terminal CSS
+  const st = document.createElement("style");
+  st.textContent = `
+    .wrap { padding-top: 18px !important; }
+    .kpi-strip { gap: 10px !important; margin-bottom: 14px !important; }
+    .kpi { padding: 10px 14px !important; border-radius: 6px !important; }
+    .kpi-label { font-size: 9.5px !important; margin-bottom: 3px !important; }
+    .kpi-val { font-size: 19px !important; line-height: 1.2 !important; }
+    .kpi-sub { display: none !important; }
+    #kpiComm::after {
+      content: "12% avg"; font-family: 'IBM Plex Sans', sans-serif;
+      font-size: 10.5px; font-weight: 400; color: #94A3B8; margin-left: 7px;
+    }
+
+    /* Compact Command Bar Card */
+    .card { padding: 12px 16px !important; margin-bottom: 14px !important; border-radius: 6px !important; }
+    .sr-cmd-bar {
+      display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    }
+    .sr-search-wrap {
+      position: relative; flex: 1 1 280px; min-width: 220px;
+    }
+    .sr-search-wrap::before {
+      content: "⌕"; position: absolute; left: 11px; top: 50%; transform: translateY(-50%);
+      color: #64748B; font-size: 15px; pointer-events: none;
+    }
+    #srSearchInput {
+      width: 100%; padding: 8px 12px 8px 30px; border-radius: 4px;
+      background: #141D2E; border: 1px solid rgba(97, 120, 145, 0.38);
+      color: #F1F5F9; font-size: 13px; font-family: 'IBM Plex Sans', sans-serif;
+      outline: none; transition: border-color .15s;
+    }
+    #srSearchInput:focus { border-color: #D5B893; }
+    #srSearchInput::placeholder { color: #64748B; }
+
+    #srXDateFilter {
+      width: auto !important; min-width: 215px; flex: 0 1 240px;
+      padding: 8px 10px !important; border-radius: 4px !important;
+    }
+
+    .sr-cmd-right {
+      display: flex; align-items: center; gap: 14px; margin-left: auto; flex-wrap: wrap;
+    }
+    .sr-cmd-meta {
+      display: flex; flex-direction: column; align-items: flex-end; gap: 3px;
+    }
+    #srMoreFiltersBtn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 13px; border-radius: 4px; font-size: 12px; font-weight: 600;
+      cursor: pointer; font-family: 'IBM Plex Sans', sans-serif;
+      background: #141D2E; color: #F1F5F9; border: 1px solid rgba(97, 120, 145, 0.45);
+      transition: all .15s; white-space: nowrap;
+    }
+    #srMoreFiltersBtn:hover { border-color: #D5B893; color: #D5B893; }
+    #srMoreFiltersBtn.has-active {
+      background: #D5B893; color: #141D2E; border-color: #D5B893;
+    }
+
+    /* Collapsible Filter Drawer */
+    #srFilterDrawer {
+      display: none; margin-top: 14px; padding-top: 14px;
+      border-top: 1px solid rgba(97, 120, 145, 0.25);
+    }
+    #srFilterDrawer.open { display: block; }
+    #srFilterDrawer .ticket-grid {
+      grid-template-columns: repeat(4, 1fr) !important; gap: 14px 16px !important;
+    }
+    @media (max-width: 960px) {
+      #srFilterDrawer .ticket-grid { grid-template-columns: repeat(2, 1fr) !important; }
+    }
+    @media (max-width: 560px) {
+      #srFilterDrawer .ticket-grid { grid-template-columns: 1fr !important; }
+    }
+    .sr-reset-box {
+      display: flex; flex-direction: column; justify-content: flex-end; height: 100%;
+    }
+    #srResetFiltersBtn {
+      width: 100%; padding: 8px 12px; border-radius: 3px; font-size: 12px; font-weight: 500;
+      background: transparent; color: #94A3B8; border: 1px dashed rgba(97, 120, 145, 0.45);
+      cursor: pointer; font-family: 'IBM Plex Mono', monospace; transition: all .15s;
+    }
+    #srResetFiltersBtn:hover { color: #E28B8B; border-color: #E28B8B; }
+
+    /* Tighter Heatmap & Framed Top Renewal Banner */
+    #srMapCard { margin-bottom: 14px !important; }
+    #srMapHeader { padding: 9px 14px !important; }
+    #banner {
+      background: #1B263B; border: 1px solid rgba(97, 120, 145, 0.28);
+      border-radius: 6px; padding: 12px 18px; margin-bottom: 14px !important;
+    }
+    #banner:empty { display: none !important; }
+  `;
+  document.head.appendChild(st);
+
+  // 2. Reshape the Existing Filter Card into Command Bar + Collapsible Drawer
+  const card = document.querySelector(".wrap > .card");
+  if (!card) return;
+
+  const oldHeader = card.children[0];
+  const ticketGrid = card.querySelector(".ticket-grid");
+  const waToggleWrap = document.getElementById("waOnlyToggle")?.closest("div");
+  const winLabel = document.getElementById("windowLabel");
+
+  // Build 1-Row Command Bar
+  const cmdBar = document.createElement("div");
+  cmdBar.className = "sr-cmd-bar";
+  cmdBar.innerHTML = `
+    <div class="sr-search-wrap">
+      <input type="text" id="srSearchInput" placeholder="Search entity, carrier, agency, city, license..." autocomplete="off" />
+    </div>
+    <select id="srXDateFilter" title="Filter by Policy Renewal Window">
+      <option value="all">Renewal Window: All X-Dates</option>
+      <option value="golden">Renewal Window: 60–120d Golden</option>
+      <option value="urgent">Renewal Window: &lt;60d Urgent</option>
+      <option value="early">Renewal Window: 120–180d Early</option>
+      <option value="far">Renewal Window: 180d+ Pipeline</option>
+    </select>
+    <div class="sr-cmd-right" id="srCmdRight">
+      <div class="sr-cmd-meta" id="srCmdMeta"></div>
+      <button type="button" id="srMoreFiltersBtn">More Filters (0) ▾</button>
+    </div>
+  `;
+
+  // Move existing WA-Domiciled toggle + live feed status into Command Bar
+  const metaBox = cmdBar.querySelector("#srCmdMeta");
+  if (waToggleWrap) metaBox.appendChild(waToggleWrap);
+  if (winLabel) {
+    winLabel.style.fontSize = "10px";
+    winLabel.style.color = "#64748B";
+    metaBox.appendChild(winLabel);
+  }
+
+  // Build Collapsible Drawer & Add License Tenure + Reset Button
+  const drawer = document.createElement("div");
+  drawer.id = "srFilterDrawer";
+
+  const tenureDiv = document.createElement("div");
+  tenureDiv.innerHTML = `
+    <label style="font-size:12px; color:var(--inkSoft); display:block; margin-bottom:6px;">License Tenure</label>
+    <select id="srTenureFilter">
+      <option value="all">All Tenures</option>
+      <option value="new">New Ventures (&lt;3 Years)</option>
+      <option value="mid">Established (3–10 Years)</option>
+      <option value="vet">Veteran (10+ Years)</option>
+    </select>
+  `;
+  ticketGrid.appendChild(tenureDiv);
+
+  const resetDiv = document.createElement("div");
+  resetDiv.className = "sr-reset-box";
+  resetDiv.innerHTML = `<button type="button" id="srResetFiltersBtn">Reset All Filters ✕</button>`;
+  ticketGrid.appendChild(resetDiv);
+
+  drawer.appendChild(ticketGrid);
+  if (oldHeader) oldHeader.style.display = "none";
+  card.prepend(cmdBar);
+  card.appendChild(drawer);
+
+  // Toggle Drawer
+  const moreBtn = document.getElementById("srMoreFiltersBtn");
+  moreBtn.onclick = () => {
+    const isOpen = drawer.classList.toggle("open");
+    updateMoreBadge(isOpen);
+  };
+
+  function countDrawerFilters() {
+    let n = 0;
+    if (document.getElementById("pwToggle")?.checked) n++;
+    if (document.getElementById("glFilter")?.value !== "all") n++;
+    if (document.getElementById("paperFilter")?.value !== "all") n++;
+    if (document.getElementById("tradeFilter")?.value !== "all") n++;
+    if (document.getElementById("agencyFilter")?.value !== "all") n++;
+    if (document.getElementById("fleetFilter")?.value !== "all") n++;
+    if (document.getElementById("srTenureFilter")?.value !== "all") n++;
+    return n;
+  }
+
+  function updateMoreBadge(isOpen) {
+    const count = countDrawerFilters();
+    const arrow = (isOpen ?? drawer.classList.contains("open")) ? "▴" : "▾";
+    moreBtn.textContent = `More Filters (${count}) ${arrow}`;
+    moreBtn.classList.toggle("has-active", count > 0);
+  }
+
+  // Reset Button Handler
+  document.getElementById("srResetFiltersBtn").onclick = () => {
+    document.getElementById("srSearchInput").value = "";
+    document.getElementById("srXDateFilter").value = "all";
+    document.getElementById("srTenureFilter").value = "all";
+    document.getElementById("pwToggle").checked = false;
+    document.getElementById("minVol").value = 500000;
+    document.getElementById("glFilter").value = "all";
+    document.getElementById("paperFilter").value = "all";
+    document.getElementById("tradeFilter").value = "all";
+    document.getElementById("agencyFilter").value = "all";
+    document.getElementById("fleetFilter").value = "all";
+    document.getElementById("waOnlyToggle").checked = true;
+    const clearCounty = document.getElementById("srClearCounty");
+    if (clearCounty && clearCounty.style.display !== "none") clearCounty.click();
+    render();
+  };
+
+  // 3. Hook Search, X-Date Window & License Tenure into getFiltered()
+  const _prevGetFiltered = window.getFiltered;
+  window.getFiltered = function() {
+    const base = _prevGetFiltered();
+    const q = (document.getElementById("srSearchInput")?.value || "").trim().toLowerCase();
+    const xWin = document.getElementById("srXDateFilter")?.value || "all";
+    const tenure = document.getElementById("srTenureFilter")?.value || "all";
+
+    return base.filter(r => {
+      if (q) {
+        const hay = [
+          r.ledger_id, r.business_name, r.principal_name, r.city,
+          r.insurance_carrier, r.insurance_agency, r.specialty_description,
+          r.contractor_license_number, r.usdot_number
+        ].filter(Boolean).join(" ").toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+
+      if (xWin !== "all") {
+        const d = daysUntil(r.insurance_expiration_date);
+        if (d === null) return false;
+        if (xWin === "golden" && (d < 60 || d > 120)) return false;
+        if (xWin === "urgent" && (d < 0 || d >= 60)) return false;
+        if (xWin === "early" && (d <= 120 || d > 180)) return false;
+        if (xWin === "far" && d <= 180) return false;
+      }
+
+      if (tenure !== "all") {
+        if (!r.license_effective_date) return false;
+        const yrs = (Date.now() - new Date(r.license_effective_date + "T00:00:00").getTime()) / (365.25 * 86400000);
+        if (tenure === "new" && yrs >= 3) return false;
+        if (tenure === "mid" && (yrs < 3 || yrs >= 10)) return false;
+        if (tenure === "vet" && yrs < 10) return false;
+      }
+
+      return true;
+    });
+  };
+
+  // Keep badge synced on every render
+  const _prevRender = window.render;
+  window.render = function() {
+    _prevRender();
+    updateMoreBadge();
+  };
+
+  // Bind new filter events (with light debounce on search typing)
+  let searchTimer = null;
+  document.getElementById("srSearchInput").addEventListener("input", () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => render(), 120);
+  });
+  document.getElementById("srXDateFilter").addEventListener("change", render);
+  document.getElementById("srTenureFilter").addEventListener("change", render);
+
+  // 4. Collapse 39-County Heatmap by Default on Initial Load
+  const mapToggle = document.getElementById("srMapToggle");
+  const mapContainer = document.getElementById("srMapContainer");
+  if (mapToggle && mapContainer && !mapContainer.classList.contains("collapsed")) {
+    mapToggle.click();
+  }
+
+  updateMoreBadge(false);
+})();
+</script>
 </body>
 </html>
