@@ -1,6 +1,7 @@
 import os
 import re
 from datetime import datetime
+from urllib.parse import unquote
 import requests
 from bs4 import BeautifulSoup
 
@@ -17,23 +18,56 @@ if SUPABASE_KEY.startswith("eyJ"):
     HEADERS["Authorization"] = f"Bearer {SUPABASE_KEY}"
 
 
-def get_existing_licenses():
-    existing = set()
+def norm_name(name):
+    if not name:
+        return ""
+    s = name.upper()
+    s = re.sub(r"[^A-Z0-9\s]", " ", s)
+    s = re.sub(r"\b(LLC|INC|INCORPORATED|CORP|CORPORATION|CO|LTD|LP|LLP|THE)\b", "", s)
+    return " ".join(s.split())
+
+
+def norm_phone(phone):
+    if not phone:
+        return ""
+    digits = re.sub(r"\D", "", phone)
+    return digits[-10:] if len(digits) >= 10 else ""
+
+
+def load_supabase_lookup():
+    existing_lics = set()
+    by_name = {}
+    by_phone = {}
     offset = 0
     page_size = 1000
+
     while True:
-        url = f"{SUPABASE_URL}/rest/v1/wa_contractor_leads?select=contractor_license_number&limit={page_size}&offset={offset}"
+        url = (
+            f"{SUPABASE_URL}/rest/v1/wa_contractor_leads"
+            f"?select=contractor_license_number,business_name,phone_number"
+            f"&limit={page_size}&offset={offset}"
+        )
         r = requests.get(url, headers=HEADERS, timeout=30)
         r.raise_for_status()
         rows = r.json()
         if not rows:
             break
+
         for row in rows:
-            existing.add(row["contractor_license_number"].upper())
+            lic = row["contractor_license_number"].upper()
+            existing_lics.add(lic)
+            n = norm_name(row.get("business_name"))
+            p = norm_phone(row.get("phone_number"))
+            if n:
+                by_name.setdefault(n, []).append(lic)
+            if p:
+                by_phone.setdefault(p, []).append(lic)
+
         if len(rows) < page_size:
             break
         offset += page_size
-    return existing
+
+    return existing_lics, by_name, by_phone
 
 
 def parse_city_state_zip(line):
@@ -59,15 +93,15 @@ def fetch_asbestos_contractors():
         if not cert_match:
             continue
 
-        # Exact license number from L&I Verify link
+        cert_num = cert_match.group(1)
+
+        # Grab LIC= from Verify link if present
         lic = None
-        for a in tds[0].find_all("a", href=True):
-            m = re.search(r"LIC=([A-Z0-9*]+)", a["href"], re.IGNORECASE)
-            if m:
-                lic = m.group(1).upper()
+        for a in tr.find_all("a", href=True):
+            m = re.search(r"LIC=([^&\"']+)", a["href"], re.IGNORECASE)
+            if m and m.group(1).strip():
+                lic = unquote(m.group(1)).strip().upper()
                 break
-        if not lic:
-            continue
 
         # Parse td[0]: Business Name, Street Address, City/State/Zip
         col0_lines = [ln.strip() for ln in tds[0].get_text("\n", strip=True).splitlines() if ln.strip()]
@@ -87,7 +121,7 @@ def fetch_asbestos_contractors():
         if mailto:
             email = mailto["href"].replace("mailto:", "").strip().lower()
 
-        # Parse td[2]: Cert number & Expiration date
+        # Parse td[2]: Expiration date
         exp_date = None
         date_match = re.search(r"\b(\d{2}/\d{2}/\d{4})\b", tds[2].get_text(" ", strip=True))
         if date_match:
@@ -96,15 +130,18 @@ def fetch_asbestos_contractors():
             except ValueError:
                 pass
 
-        records[lic] = {
+        records[cert_num] = {
+            "lic": lic,
+            "norm_name": norm_name(business_name),
+            "norm_phone": norm_phone(phone),
             "asbestos_only": {
                 "is_asbestos_certified": True,
-                "asbestos_cert_num": cert_match.group(1),
+                "asbestos_cert_num": cert_num,
                 "asbestos_exp_date": exp_date,
                 "asbestos_contact_email": email,
             },
             "full_row": {
-                "contractor_license_number": lic,
+                "contractor_license_number": lic or cert_num,
                 "business_name": business_name,
                 "principal_name": principal_name,
                 "phone_number": phone,
@@ -115,7 +152,7 @@ def fetch_asbestos_contractors():
                 "license_status": "Active",
                 "specialty_description": "ASBESTOS ABATEMENT CONTRACTOR",
                 "is_asbestos_certified": True,
-                "asbestos_cert_num": cert_match.group(1),
+                "asbestos_cert_num": cert_num,
                 "asbestos_exp_date": exp_date,
                 "asbestos_contact_email": email,
             },
@@ -124,20 +161,33 @@ def fetch_asbestos_contractors():
     return records
 
 
-def sync_to_supabase(records, existing_lics):
+def sync_to_supabase(records, existing_lics, by_name, by_phone):
     updated = 0
     new_rows = []
+    seen_new_keys = set()
 
-    for lic, data in records.items():
-        if lic in existing_lics:
-            url = f"{SUPABASE_URL}/rest/v1/wa_contractor_leads?contractor_license_number=eq.{lic}"
-            r = requests.patch(url, headers=HEADERS, json=data["asbestos_only"], timeout=15)
-            if r.status_code in (200, 204):
-                updated += 1
-            else:
-                print(f"[WARN] Patch {lic} failed ({r.status_code}): {r.text[:150]}")
+    for cert_num, data in records.items():
+        matched_lics = []
+        if data["lic"] and data["lic"] in existing_lics:
+            matched_lics = [data["lic"]]
+        elif data["norm_name"] and data["norm_name"] in by_name:
+            matched_lics = by_name[data["norm_name"]]
+        elif data["norm_phone"] and data["norm_phone"] in by_phone:
+            matched_lics = by_phone[data["norm_phone"]]
+
+        if matched_lics:
+            for lic in matched_lics:
+                url = f"{SUPABASE_URL}/rest/v1/wa_contractor_leads?contractor_license_number=eq.{lic}"
+                r = requests.patch(url, headers=HEADERS, json=data["asbestos_only"], timeout=15)
+                if r.status_code in (200, 204):
+                    updated += 1
+                else:
+                    print(f"[WARN] Patch {lic} failed ({r.status_code}): {r.text[:150]}")
         else:
-            new_rows.append(data["full_row"])
+            key = data["full_row"]["contractor_license_number"]
+            if key not in seen_new_keys:
+                seen_new_keys.add(key)
+                new_rows.append(data["full_row"])
 
     inserted = 0
     if new_rows:
@@ -153,8 +203,8 @@ def sync_to_supabase(records, existing_lics):
 
 
 if __name__ == "__main__":
-    existing = get_existing_licenses()
-    print(f"Loaded {len(existing)} existing license numbers from Supabase.")
+    existing_lics, by_name, by_phone = load_supabase_lookup()
+    print(f"Loaded {len(existing_lics)} existing license numbers from Supabase.")
     contractors = fetch_asbestos_contractors()
     print(f"Found {len(contractors)} certified asbestos contractors on L&I.")
-    sync_to_supabase(contractors, existing)
+    sync_to_supabase(contractors, existing_lics, by_name, by_phone)
