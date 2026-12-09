@@ -3020,5 +3020,260 @@ init();
   };
 })();
 </script>
+<script>
+// === SEARSMONT STICKY HEADER & 25-ROW PAGINATION MODULE ===
+(function initStickyAndPagination() {
+  let PAGE_SIZE = 25;
+  let currentPage = 1;
+  let lastFilterSig = "";
+  let activePageSlice = null;
+
+  const st = document.createElement("style");
+  st.textContent = `
+    /* Desktop: viewport-sticky header (overflow:hidden/auto on parent disables sticky) */
+    @media (min-width: 980px) {
+      .table-wrap { overflow: visible !important; }
+    }
+    @media (max-width: 979px) {
+      .table-wrap { overflow: auto !important; max-height: 76vh; }
+    }
+    .head-row {
+      position: -webkit-sticky !important;
+      position: sticky !important;
+      top: 0 !important;
+      z-index: 40 !important;
+      border-radius: 4px 4px 0 0;
+      border-bottom: 1px solid rgba(213, 184, 147, 0.28);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+    }
+    .table-foot {
+      border-radius: 0 0 4px 4px;
+      align-items: center !important;
+    }
+
+    /* Compact Top & Bottom Pagination Bar */
+    .sr-pager-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 10px; padding: 9px 16px;
+      background: #1B263B; border: 1px solid rgba(97, 120, 145, 0.28);
+      border-radius: 6px; margin-bottom: 10px;
+      font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #94A3B8;
+    }
+    .sr-pager-controls {
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    }
+    .sr-pg-btn {
+      background: #141D2E; color: #F1F5F9; border: 1px solid rgba(97, 120, 145, 0.45);
+      border-radius: 4px; padding: 5px 11px; font-size: 11px; font-weight: 600;
+      font-family: 'IBM Plex Mono', monospace; cursor: pointer; transition: all .15s;
+    }
+    .sr-pg-btn:hover:not(:disabled) { border-color: #D5B893; color: #D5B893; }
+    .sr-pg-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .sr-pg-status {
+      color: #D5B893; font-weight: 600; padding: 0 6px;
+    }
+    .sr-pg-size {
+      width: auto !important; padding: 4px 8px !important; font-size: 11px !important;
+      font-family: 'IBM Plex Mono', monospace !important; border-radius: 4px !important;
+      margin-left: 6px;
+    }
+  `;
+  document.head.appendChild(st);
+
+  // Place compact Top Pager directly above .table-wrap
+  const tableWrap = document.querySelector(".table-wrap");
+  const topPager = document.createElement("div");
+  topPager.id = "srTopPager";
+  topPager.className = "sr-pager-bar";
+  if (tableWrap && tableWrap.parentNode) {
+    tableWrap.parentNode.insertBefore(topPager, tableWrap);
+  }
+
+  function fmtMilesLocal(n) {
+    const v = Number(n || 0);
+    if (!v || isNaN(v)) return "—";
+    if (v >= 1e6) return (v / 1e6).toFixed(1) + "M mi";
+    if (v >= 1e3) return Math.round(v / 1e3).toLocaleString() + "K mi";
+    return v.toLocaleString() + " mi";
+  }
+
+  function goToPage(p, scrollTop) {
+    currentPage = Math.max(1, p);
+    expandedId = null;
+    window.render();
+    if (scrollTop && topPager) {
+      const y = (topPager.getBoundingClientRect().top + window.scrollY) - 12;
+      window.scrollTo({ top: Math.max(0, y), behavior: "smooth" });
+    }
+  }
+
+  function renderPagerMarkup(container, total, start, end, totalPages, isBottom) {
+    if (!container) return;
+    if (!total) {
+      container.innerHTML = "";
+      if (!isBottom) container.style.display = "none";
+      return;
+    }
+    if (!isBottom) container.style.display = "flex";
+
+    container.innerHTML = `
+      <span>Showing <strong style="color:#F1F5F9;">${(start + 1).toLocaleString()}–${end.toLocaleString()}</strong> of <strong style="color:#F1F5F9;">${total.toLocaleString()}</strong> matching middle-market renewals</span>
+      <div class="sr-pager-controls">
+        <button type="button" class="sr-pg-btn" data-act="first" ${currentPage <= 1 ? "disabled" : ""}>«</button>
+        <button type="button" class="sr-pg-btn" data-act="prev" ${currentPage <= 1 ? "disabled" : ""}>← Prev</button>
+        <span class="sr-pg-status">Page ${currentPage.toLocaleString()} / ${totalPages.toLocaleString()}</span>
+        <button type="button" class="sr-pg-btn" data-act="next" ${currentPage >= totalPages ? "disabled" : ""}>Next →</button>
+        <button type="button" class="sr-pg-btn" data-act="last" ${currentPage >= totalPages ? "disabled" : ""}>»</button>
+        <select class="sr-pg-size" title="Rows per page">
+          <option value="20" ${PAGE_SIZE === 20 ? "selected" : ""}>20 / pg</option>
+          <option value="25" ${PAGE_SIZE === 25 ? "selected" : ""}>25 / pg</option>
+          <option value="50" ${PAGE_SIZE === 50 ? "selected" : ""}>50 / pg</option>
+        </select>
+      </div>
+    `;
+
+    container.querySelector('[data-act="first"]')?.addEventListener("click", () => goToPage(1, isBottom));
+    container.querySelector('[data-act="prev"]')?.addEventListener("click", () => goToPage(currentPage - 1, isBottom));
+    container.querySelector('[data-act="next"]')?.addEventListener("click", () => goToPage(currentPage + 1, isBottom));
+    container.querySelector('[data-act="last"]')?.addEventListener("click", () => goToPage(totalPages, isBottom));
+    container.querySelector(".sr-pg-size")?.addEventListener("change", e => {
+      PAGE_SIZE = Number(e.target.value) || 25;
+      goToPage(1, false);
+    });
+  }
+
+  // Feed only the active 25-row page during render() while keeping full dataset for CSV exports
+  const _fullGetFiltered = window.getFiltered;
+  window.getFiltered = function () {
+    return activePageSlice !== null ? activePageSlice : _fullGetFiltered();
+  };
+
+  const _prevRender = window.render;
+  window.render = function () {
+    const fullRows = _fullGetFiltered();
+    const sig = `${fullRows.length}|${fullRows[0]?.ledger_id || ""}|${fullRows[fullRows.length - 1]?.ledger_id || ""}`;
+    if (sig !== lastFilterSig) {
+      currentPage = 1;
+      lastFilterSig = sig;
+    }
+
+    const total = fullRows.length;
+    const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    if (currentPage > totalPages) currentPage = totalPages;
+
+    const start = (currentPage - 1) * PAGE_SIZE;
+    const end = Math.min(start + PAGE_SIZE, total);
+    const pageRows = fullRows.slice(start, end);
+
+    activePageSlice = pageRows;
+    try {
+      _prevRender();
+    } finally {
+      activePageSlice = null;
+    }
+
+    // 1. Restore full-dataset KPI strip totals
+    const totalFace = fullRows.reduce((s, r) => s + Number(r.insurance_amount || 0), 0);
+    const esCount = fullRows.filter(r => isES(r.insurance_carrier)).length;
+    const estPrem = fullRows.reduce((s, r) => s + estAnnualPrem(r), 0);
+    const estComm = estPrem * 0.12;
+
+    const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    setTxt("kpiCount", total.toLocaleString());
+    setTxt("kpiFace", fmtCompact(totalFace));
+    setTxt("kpiEs", esCount.toLocaleString());
+    setTxt("kpiPrem", fmtCompact(estPrem));
+    setTxt("kpiComm", fmtCompact(estComm));
+
+    const fleetRows = fullRows.filter(r => Number(r.power_units || 0) > 0 || Number(r.mcs150_mileage || 0) > 0);
+    const totalUnits = fleetRows.reduce((s, r) => s + Number(r.power_units || 0), 0);
+    const totalDelta = fleetRows.reduce((s, r) => s + Math.max(0, Number(r.power_units_delta || 0)), 0);
+    const totalMiles = fleetRows.reduce((s, r) => s + Number(r.mcs150_mileage || 0), 0);
+    const fleetParts = [`${totalUnits.toLocaleString()} units`];
+    if (totalDelta > 0) fleetParts.unshift(`+${totalDelta.toLocaleString()} delta`);
+    if (totalMiles > 0) fleetParts.push(fmtMilesLocal(totalMiles));
+    setTxt("srKpiFleets", fleetRows.length.toLocaleString());
+    setTxt("srKpiFleetsSub", fleetParts.join(" • "));
+
+    const f5500Rows = fullRows.filter(r => Number(r.dol_active_participants || 0) > 0);
+    const totalWorkers = f5500Rows.reduce((s, r) => s + Number(r.dol_active_participants || 0), 0);
+    setTxt("srKpi5500", f5500Rows.length.toLocaleString());
+    setTxt("srKpi5500Sub", `${totalWorkers.toLocaleString()} active workers • ERISA`);
+
+    const oshaRows = fullRows.filter(r => Number(r.osha_violation_count || 0) > 0);
+    const totalPenalties = oshaRows.reduce((s, r) => s + Number(r.osha_penalty_total || 0), 0);
+    const totalCit = oshaRows.reduce((s, r) => s + Number(r.osha_violation_count || 0), 0);
+    setTxt("srKpiOsha", oshaRows.length.toLocaleString());
+    setTxt("srKpiOshaSub", `${fmtCompact(totalPenalties)} penalties • ${totalCit.toLocaleString()} cit.`);
+
+    // 2. Keep #1 Top Renewal Banner anchored to fullRows[0] on Page 2+
+    if (total > 0 && currentPage > 1) {
+      const top = fullRows[0];
+      const topUnits = Number(top.power_units || 0);
+      const topVol = Number(top.public_works_total_volume || 0);
+      const topSummary = [
+        topVol > 0 ? `<span class="mono">${fmtCompact(topVol)}</span> across ${top.public_works_count || 0} PW awards` : `${fmtCompact(top.insurance_amount)} Primary GL`,
+        topUnits > 0 ? `<span class="mono">${topUnits} USDOT power unit${topUnits === 1 ? "" : "s"}</span>` : null,
+        top.insurance_carrier || "Carrier on file",
+        `Exp. <span class="mono">${top.insurance_expiration_date || "—"}</span>`
+      ].filter(Boolean).join(" &bull; ");
+      const banner = document.getElementById("banner");
+      if (banner) {
+        banner.innerHTML = `
+          <div style="display:flex; align-items:center; gap:16px;">
+            ${stampSVG()}
+            <div>
+              <div class="disp" style="font-size:18px; font-weight:600;">${top.ledger_id} &mdash; ${(top.city || "WA").toUpperCase()} ${(top.specialty_description || "GENERAL").toUpperCase()}</div>
+              <div style="font-size:13px; color:var(--inkSoft); margin-top:2px;">${topSummary}</div>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    // 3. Correct global rank numbers, #1 highlight, and Exposure Score bars on Page 2+
+    const globalMaxPrem = total ? Math.max(10, estAnnualPrem(fullRows[0])) : 10;
+    const rowEls = document.querySelectorAll("#tableBody > .row");
+    rowEls.forEach((el, idx) => {
+      const globalRank = start + idx + 1;
+      const r = pageRows[idx];
+      if (!r) return;
+
+      const rankSpan = el.querySelector(":scope > div:first-child > div:first-child > span.mono");
+      if (rankSpan) {
+        rankSpan.textContent = globalRank.toLocaleString();
+        rankSpan.style.width = "auto";
+        rankSpan.style.minWidth = "26px";
+      }
+
+      if (globalRank > 1) {
+        el.style.background = "transparent";
+        const bar = el.querySelector(".bar-fill");
+        if (bar) {
+          const pct = Math.max(6, Math.min(100, (Math.log10(estAnnualPrem(r)) / Math.log10(globalMaxPrem)) * 100));
+          bar.style.width = pct + "%";
+          bar.style.background = "var(--green)";
+        }
+      }
+    });
+
+    // 4. Render Top & Bottom Pagination Controls
+    renderPagerMarkup(topPager, total, start, end, totalPages, false);
+    renderPagerMarkup(document.getElementById("tableFoot"), total, start, end, totalPages, true);
+  };
+
+  // Ensure legacy dropdown listeners always fire the latest wrapped window.render()
+  ["waOnlyToggle","pwToggle","minVol","glFilter","paperFilter","tradeFilter","agencyFilter","fleetFilter","srXDateFilter","srTenureFilter"].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener("change", () => window.render());
+    if (id === "minVol") el.addEventListener("input", () => window.render());
+  });
+
+  if (Array.isArray(ALL_ROWS) && ALL_ROWS.length) {
+    window.render();
+  }
+})();
+</script>
 </body>
 </html>
