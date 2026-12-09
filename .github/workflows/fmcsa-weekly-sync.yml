@@ -1,0 +1,30 @@
+name: Weekly FMCSA Fleet & Mileage Sync
+
+on:
+  schedule:
+    # Runs every Sunday at 11:00 UTC (3:00 AM PST / 4:00 AM PDT)
+    - cron: '0 11 * * 0'
+  workflow_dispatch:
+
+jobs:
+  sync-fmcsa:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install --quiet requests supabase
+
+      - name: Run FMCSA fleet & mileage delta sync
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          WA_SUPABASE_SERVICE_KEY: ${{ secrets.WA_SUPABASE_SERVICE_KEY }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+        run: python sync_fmcsa_deltas.py
