@@ -2168,5 +2168,469 @@ init();
   };
 })();
 </script>
+<script>
+// === SEARSMONT XDATE ENRICHMENT & PRE-BIND RISK ANALYSIS MODULE ===
+(function initPreBindRiskModule() {
+  const isBrokerView = () => !!document.querySelector(".sr-live-dot");
+
+  function escHtml(v) {
+    return String(v ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function fmtMiles(n) {
+    const v = Number(n || 0);
+    if (!v || isNaN(v)) return "—";
+    if (v >= 1e6) return (v / 1e6).toFixed(1) + "M mi";
+    if (v >= 1e3) return Math.round(v / 1e3).toLocaleString() + "K mi";
+    return v.toLocaleString() + " mi";
+  }
+
+  // 1. Styles (Exact Space Cadet / Slate / Tan / Oxblood Palette)
+  const st = document.createElement("style");
+  st.textContent = `
+    #kpiComm::after { content: none !important; }
+    .sr-kpi-micro {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 10px; color: #94A3B8; margin-top: 4px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .kpi-accent .sr-kpi-micro { color: #D5B893; opacity: 0.9; }
+
+    .pill-5500 {
+      color: #CBD5E1 !important;
+      background: rgba(97, 120, 145, 0.22) !important;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+    }
+    .pill-osha {
+      color: #F5E5D5 !important;
+      background: #6F4D38 !important;
+      border: 1px solid rgba(213, 184, 147, 0.35);
+      font-weight: 500;
+    }
+    .pill-osha-high {
+      color: #F3B3B3 !important;
+      background: #632024 !important;
+      border: 1px solid rgba(180, 68, 74, 0.55);
+      font-weight: 600;
+    }
+    .sr-delta-up { color: #6EE7B7; font-weight: 600; margin-left: 3px; }
+
+    /* Pre-Bind 3-Column Signal Grid inside expanded panel */
+    .sr-pb-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+      margin: 10px 0 12px 0;
+    }
+    @media (max-width: 860px) {
+      .sr-pb-grid { grid-template-columns: 1fr; }
+    }
+    .sr-pb-box {
+      background: #141D2E; border: 1px solid rgba(97, 120, 145, 0.28);
+      border-radius: 4px; padding: 10px 12px;
+    }
+    .sr-pb-head {
+      font-family: 'IBM Plex Mono', monospace; font-size: 9.5px; letter-spacing: 0.08em;
+      text-transform: uppercase; color: #D5B893; font-weight: 600;
+      margin-bottom: 8px; padding-bottom: 5px; border-bottom: 1px solid rgba(97, 120, 145, 0.2);
+    }
+    .sr-pb-metrics {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px;
+    }
+    .sr-pb-k { font-size: 9.5px; color: #94A3B8; text-transform: uppercase; letter-spacing: 0.04em; }
+    .sr-pb-v { font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 600; color: #F1F5F9; margin-top: 2px; }
+    .sr-pb-sub { font-size: 10px; color: #94A3B8; margin-top: 1px; }
+    .sr-why-label {
+      font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.08em;
+      text-transform: uppercase; color: #D5B893; font-weight: 600; margin-bottom: 5px;
+    }
+    .sr-pb-public-wrap {
+      grid-column: 1 / -1; margin-top: 6px;
+    }
+  `;
+  document.head.appendChild(st);
+
+  // 2. Reshape the 5-Card KPI Strip (Keeping #kpiFace, #kpiEs, #kpiPrem intact for base render())
+  const kpiStrip = document.querySelector(".kpi-strip");
+  if (kpiStrip && kpiStrip.children.length === 5) {
+    const kpis = kpiStrip.children;
+
+    kpis[0].innerHTML = `
+      <div class="kpi-label">Active Renewals</div>
+      <div class="kpi-val" id="kpiCount">—</div>
+      <div class="sr-kpi-micro"><span id="kpiFace">—</span> GL Face &bull; <span id="kpiEs">—</span> E&amp;S</div>
+    `;
+    kpis[1].innerHTML = `
+      <div class="kpi-label">Tracked Fleets (FMCSA)</div>
+      <div class="kpi-val" id="srKpiFleets">—</div>
+      <div class="sr-kpi-micro" id="srKpiFleetsSub">—</div>
+    `;
+    kpis[2].innerHTML = `
+      <div class="kpi-label">Headcount Proxy (Form 5500)</div>
+      <div class="kpi-val" id="srKpi5500">—</div>
+      <div class="sr-kpi-micro" id="srKpi5500Sub">—</div>
+    `;
+    kpis[3].innerHTML = `
+      <div class="kpi-label">OSHA Citations (DOL)</div>
+      <div class="kpi-val" id="srKpiOsha">—</div>
+      <div class="sr-kpi-micro" id="srKpiOshaSub">—</div>
+    `;
+    kpis[4].innerHTML = `
+      <div class="kpi-label" style="color:var(--greenDark);">Est. Commission Pool</div>
+      <div class="kpi-val" id="kpiComm" style="color:var(--greenDark);">—</div>
+      <div class="sr-kpi-micro">12% avg &bull; <span id="kpiPrem">—</span> est. prem</div>
+    `;
+  }
+
+  // 3. Add New Signal Filters into Existing Fleet & Safety Dropdown
+  const fleetSel = document.getElementById("fleetFilter");
+  if (fleetSel && !fleetSel.querySelector('option[value="form5500"]')) {
+    const extras = [
+      ["fleet_growth", "FMCSA Fleet Expansion (↑ Power Units)"],
+      ["form5500", "Form 5500 Headcount on File"],
+      ["osha_cited", "OSHA / DOSH Cited Firms"]
+    ];
+    extras.forEach(([val, txt]) => {
+      const o = document.createElement("option");
+      o.value = val;
+      o.textContent = txt;
+      fleetSel.appendChild(o);
+    });
+  }
+
+  // Update Pricing Modal wording to match Pre-Bind Risk Analysis
+  const priceModal = document.getElementById("srPriceModal");
+  if (priceModal) {
+    priceModal.innerHTML = priceModal.innerHTML.replace(/Broker Hunting Card &amp; Call Wedge/g, "Pre-Bind Risk Analysis &amp; Underwriting Wedge");
+  }
+
+  // 4. Hook New Dropdown Options into getFiltered()
+  const _prevGetFiltered = window.getFiltered;
+  window.getFiltered = function () {
+    const base = _prevGetFiltered();
+    const f = document.getElementById("fleetFilter")?.value || "all";
+    if (f === "fleet_growth") return base.filter(r => Number(r.power_units_delta || 0) > 0);
+    if (f === "form5500") return base.filter(r => Number(r.dol_active_participants || 0) > 0);
+    if (f === "osha_cited") return base.filter(r => Number(r.osha_violation_count || 0) > 0);
+    return base;
+  };
+
+  // 5. Tiered Commercial Underwriting "Why now:" Rule Engine
+  function buildWhyNow(r) {
+    const carrier = r.insurance_carrier || "incumbent carrier";
+    const agency = r.insurance_agency || "the incumbent broker";
+    const esPaper = typeof isES === "function" ? isES(carrier) : false;
+    const d = typeof daysUntil === "function" ? daysUntil(r.insurance_expiration_date) : null;
+    const timing = (d !== null && d >= 0) ? `in ${d} days (${r.insurance_expiration_date})` : `on ${r.insurance_expiration_date || "upcoming renewal"}`;
+
+    const gl = Number(r.insurance_amount || 0);
+    const pwVol = Number(r.public_works_total_volume || 0);
+    const units = Number(r.power_units || 0);
+    const delta = Number(r.power_units_delta || 0);
+    const mileage = Number(r.mcs150_mileage || 0);
+    const oosCount = Number(r.vehicle_oos_count || 0);
+    const oosRate = Number(r.vehicle_oos_rate || 0);
+    const crashes = Number(r.crash_count_24m || 0);
+    const emp = Number(r.dol_active_participants || 0);
+    const oshaCnt = Number(r.osha_violation_count || 0);
+    const oshaPen = Number(r.osha_penalty_total || 0);
+    const topCfr = (r.osha_top_cfr_plain || "").trim();
+    const doshR = Number(r.dosh_reactive_24m || 0);
+
+    const isHeavyCommercial = units >= 10 || pwVol >= 10000000 || emp >= 50;
+    const isSubMillionGap = gl > 0 && gl < 1000000 && (units >= 3 || emp >= 10 || pwVol >= 500000);
+
+    // Tier 1: Heavy Fleet / Large GC -> Excess Auto & Umbrella Attachment Pressure (never mislabel $1M primary GL as underinsured)
+    if (isHeavyCommercial && (crashes > 0 || oosCount > 0 || delta > 0 || oshaCnt > 0)) {
+      const pressure = [];
+      if (units >= 10) {
+        pressure.push(`${units}-unit fleet${delta > 0 ? ` (+${delta} units added)` : ""}${mileage > 0 ? ` logging ${fmtMiles(mileage)}/yr` : ""}`);
+      }
+      if (crashes > 0 || oosCount > 0) {
+        pressure.push(`${crashes > 0 ? `${crashes} FMCSA crash${crashes === 1 ? "" : "es"}` : ""}${crashes > 0 && oosCount > 0 ? " / " : ""}${oosCount > 0 ? `${Math.round(oosRate)}% OOS` : ""}`);
+      }
+      if (oshaCnt > 0) {
+        pressure.push(`${oshaCnt} OSHA citation${oshaCnt === 1 ? "" : "s"} (${fmtMoney(oshaPen)}${topCfr ? ` • ${topCfr}` : ""})`);
+      }
+      return `Primary ${fmtCompact(gl)} GL on ${carrier} renews ${timing}. With ${pressure.join(" and ")}, Excess/Umbrella markets are scrutinizing underlying attachment points ($1M vs. $2M Auto/GL) and buffer layers. Lead with a pre-renewal tower review and corrective-action narrative before ${agency} goes to market.`;
+    }
+
+    // Tier 2: True Statutory Limit Gap (Sub-$1M Primary GL with meaningful fleet/payroll/PW scale)
+    if (isSubMillionGap) {
+      const scale = [
+        units > 0 ? `${units} USDOT units` : null,
+        emp > 0 ? `${emp} Form 5500 participants` : null,
+        pwVol > 0 ? `${fmtCompact(pwVol)} PW volume` : null
+      ].filter(Boolean).join(", ");
+      return `Statutory ${fmtCompact(gl)} primary GL on ${carrier} renews ${timing} against active scale (${scale}). Pitch an immediate jump to standard $1M/$2M primary GL + Excess alignment to eliminate bid-spec and contract-indemnity gaps.`;
+    }
+
+    // Tier 3: Mid-Market Growth / OSHA / DOSH / E&S Friction
+    const hooks = [];
+    if (delta > 0) hooks.push(`fleet expansion (+${delta} power unit${delta === 1 ? "" : "s"} to ${units} total)`);
+    if (emp > 0) hooks.push(`${emp} Form 5500 active participants (~${fmtCompact(emp * 72000)} est. payroll proxy)`);
+    if (oshaCnt > 0) hooks.push(`${oshaCnt} historical OSHA citation${oshaCnt === 1 ? "" : "s"} (${fmtMoney(oshaPen)}${topCfr ? ` led by ${topCfr}` : ""})`);
+    if (doshR > 0) hooks.push(`${doshR} reactive 24m WA DOSH inspection${doshR === 1 ? "" : "s"}`);
+    if (crashes > 0) hooks.push(`${crashes} FMCSA crash${crashes === 1 ? "" : "es"}`);
+    else if (oosCount > 0) hooks.push(`${Math.round(oosRate)}% FMCSA OOS rate`);
+    if (esPaper) hooks.push(`surplus lines placement on ${carrier}`);
+
+    if (hooks.length) {
+      return `Primary ${fmtCompact(gl)} GL on ${carrier} renews ${timing}. Anchor the opening call on ${hooks.join(" + ")}—confirm whether ${agency} has prepared an underwriting submission narrative to defend rate and explore standard-market remarketing.`;
+    }
+
+    if (pwVol > 0) {
+      return `Active WA public works contractor (${fmtCompact(pwVol)} across ${r.public_works_count || 0} awards) renewing ${timing} on ${carrier}. Lead with multi-line GL/Auto/Umbrella remarketing and surety alignment ahead of bid season.`;
+    }
+    return `Primary ${fmtCompact(gl)} GL on ${carrier} expires ${timing}. Use the ${d !== null && d <= 120 ? "active renewal window" : "early pipeline window"} to benchmark multi-line terms against ${agency}.`;
+  }
+
+  function buildPreBindGridHtml(r) {
+    const units = Number(r.power_units || 0);
+    const delta = Number(r.power_units_delta || 0);
+    const drivers = Math.max(Number(r.driver_total || 0), Number(r.total_drivers || 0));
+    const mileage = Number(r.mcs150_mileage || 0);
+    const crashes = Number(r.crash_count_24m || 0);
+    const oosRate = Number(r.vehicle_oos_rate || 0);
+
+    const emp = Number(r.dol_active_participants || 0);
+    const planType = r.dol_plan_type || "No 5500 Filing";
+    const estPayroll = emp > 0 ? fmtCompact(emp * 72000) : "—";
+    const pwVol = Number(r.public_works_total_volume || 0);
+
+    const oshaPen = Number(r.osha_penalty_total || 0);
+    const oshaCnt = Number(r.osha_violation_count || 0);
+    const topCfr = r.osha_top_cfr_plain || "No citations matched";
+    const lastInsp = r.osha_last_inspection || r.dosh_last_date || "—";
+
+    const deltaTag = delta > 0
+      ? `<span class="sr-delta-up">&uarr;${delta}</span>`
+      : (delta < 0 ? `<span style="color:#E28B8B; margin-left:3px;">&darr;${Math.abs(delta)}</span>` : "");
+
+    return `
+      <div class="sr-pb-grid">
+        <div class="sr-pb-box">
+          <div class="sr-pb-head">FMCSA Fleet &amp; Exposure</div>
+          <div class="sr-pb-metrics">
+            <div>
+              <div class="sr-pb-k">Power Units</div>
+              <div class="sr-pb-v">${units > 0 ? units.toLocaleString() : "0"}${deltaTag}</div>
+            </div>
+            <div>
+              <div class="sr-pb-k">Total Drivers</div>
+              <div class="sr-pb-v">${drivers > 0 ? drivers.toLocaleString() : "—"}</div>
+            </div>
+            <div>
+              <div class="sr-pb-k">Annual Mileage</div>
+              <div class="sr-pb-v">${fmtMiles(mileage)}</div>
+            </div>
+            <div>
+              <div class="sr-pb-k">24m Safety</div>
+              <div class="sr-pb-v" style="color:${crashes > 0 || oosRate > 0 ? "#E28B8B" : "#F1F5F9"};">${crashes} Cr / ${Math.round(oosRate)}% OOS</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="sr-pb-box">
+          <div class="sr-pb-head">Headcount Proxy (Form 5500)</div>
+          <div class="sr-pb-metrics">
+            <div>
+              <div class="sr-pb-k">Active Workers</div>
+              <div class="sr-pb-v">${emp > 0 ? emp.toLocaleString() : "—"}</div>
+            </div>
+            <div>
+              <div class="sr-pb-k">ERISA Filing</div>
+              <div class="sr-pb-v" style="font-size:11px;">${escHtml(emp > 0 ? planType : "Unmatched")}</div>
+            </div>
+            <div>
+              <div class="sr-pb-k">Est. Payroll Proxy</div>
+              <div class="sr-pb-v" style="color:#D5B893;">${estPayroll}</div>
+            </div>
+            <div>
+              <div class="sr-pb-k">WA Public Works</div>
+              <div class="sr-pb-v">${pwVol > 0 ? fmtCompact(pwVol) : "Private"}</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="sr-pb-box">
+          <div class="sr-pb-head">OSHA / DOSH Enforcement</div>
+          <div class="sr-pb-metrics">
+            <div>
+              <div class="sr-pb-k">Total Penalties</div>
+              <div class="sr-pb-v" style="color:${oshaPen >= 10000 ? "#E28B8B" : "#F1F5F9"};">${oshaCnt > 0 ? fmtMoney(oshaPen) : "$0"}</div>
+            </div>
+            <div>
+              <div class="sr-pb-k">Citations</div>
+              <div class="sr-pb-v">${oshaCnt > 0 ? oshaCnt.toLocaleString() : "0"}</div>
+            </div>
+            <div style="grid-column: 1 / -1;">
+              <div class="sr-pb-k">Top Hazard Standard &bull; Last Insp: ${escHtml(lastInsp)}</div>
+              <div class="sr-pb-v" style="font-size:11px; color:${oshaCnt > 0 ? "#F5E5D5" : "#94A3B8"};">${escHtml(topCfr)}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  // 6. Wrap render() to Sync New KPIs, Row Pills, Primary GL Labels & Pre-Bind Panel
+  const _prevRender = window.render;
+  window.render = function () {
+    _prevRender();
+
+    const rows = window.getFiltered();
+
+    // A. Update New KPI Cards
+    const fleetRows = rows.filter(r => Number(r.power_units || 0) > 0 || Number(r.mcs150_mileage || 0) > 0);
+    const totalUnits = fleetRows.reduce((s, r) => s + Number(r.power_units || 0), 0);
+    const totalDelta = fleetRows.reduce((s, r) => s + Math.max(0, Number(r.power_units_delta || 0)), 0);
+    const totalMiles = fleetRows.reduce((s, r) => s + Number(r.mcs150_mileage || 0), 0);
+
+    const f5500Rows = rows.filter(r => Number(r.dol_active_participants || 0) > 0);
+    const totalWorkers = f5500Rows.reduce((s, r) => s + Number(r.dol_active_participants || 0), 0);
+
+    const oshaRows = rows.filter(r => Number(r.osha_violation_count || 0) > 0);
+    const totalPenalties = oshaRows.reduce((s, r) => s + Number(r.osha_penalty_total || 0), 0);
+
+    const elFleets = document.getElementById("srKpiFleets");
+    const elFleetsSub = document.getElementById("srKpiFleetsSub");
+    if (elFleets) {
+      elFleets.textContent = fleetRows.length.toLocaleString();
+      const parts = [`${totalUnits.toLocaleString()} units`];
+      if (totalDelta > 0) parts.unshift(`+${totalDelta.toLocaleString()} delta`);
+      if (totalMiles > 0) parts.push(fmtMiles(totalMiles));
+      elFleetsSub.textContent = parts.join(" • ");
+    }
+
+    const el5500 = document.getElementById("srKpi5500");
+    const el5500Sub = document.getElementById("srKpi5500Sub");
+    if (el5500) {
+      el5500.textContent = f5500Rows.length.toLocaleString();
+      el5500Sub.textContent = `${totalWorkers.toLocaleString()} active workers • ERISA`;
+    }
+
+    const elOsha = document.getElementById("srKpiOsha");
+    const elOshaSub = document.getElementById("srKpiOshaSub");
+    if (elOsha) {
+      elOsha.textContent = oshaRows.length.toLocaleString();
+      elOshaSub.textContent = `${fmtCompact(totalPenalties)} penalties • ${oshaRows.reduce((s, r) => s + Number(r.osha_violation_count || 0), 0).toLocaleString()} cit.`;
+    }
+
+    // B. Enhance Visible Table Rows (Primary GL label + Fleet Delta + Form 5500 + OSHA pills)
+    const visibleRows = rows.slice(0, 150);
+    const rowEls = document.querySelectorAll("#tableBody > .row");
+    rowEls.forEach((el, idx) => {
+      const r = visibleRows[idx];
+      if (!r) return;
+
+      const subLine = el.querySelector(":scope > div:first-child > div:nth-child(2)");
+      if (subLine && subLine.textContent.endsWith(" GL") && !subLine.textContent.endsWith(" Primary GL")) {
+        subLine.textContent = subLine.textContent.replace(/ GL$/, " Primary GL");
+      }
+
+      const pillRow = el.querySelector(":scope > div:first-child > div:first-child");
+      if (!pillRow) return;
+
+      const delta = Number(r.power_units_delta || 0);
+      if (delta > 0) {
+        const fleetPill = pillRow.querySelector(".pill-fleet");
+        if (fleetPill && !fleetPill.querySelector(".sr-delta-up")) {
+          fleetPill.insertAdjacentHTML("beforeend", `<span class="sr-delta-up">&uarr;${delta}</span>`);
+        }
+      }
+
+      const emp = Number(r.dol_active_participants || 0);
+      if (emp > 0 && !pillRow.querySelector(".pill-5500")) {
+        pillRow.insertAdjacentHTML("beforeend", `<span class="pill pill-5500">${emp.toLocaleString()} EMP (5500)</span>`);
+      }
+
+      const oshaCnt = Number(r.osha_violation_count || 0);
+      const oshaPen = Number(r.osha_penalty_total || 0);
+      if (oshaCnt > 0 && !pillRow.querySelector(".pill-osha, .pill-osha-high")) {
+        const cls = oshaPen >= 10000 ? "pill-osha-high" : "pill-osha";
+        const label = oshaPen > 0 ? `OSHA &bull; ${fmtCompact(oshaPen)} (${oshaCnt})` : `OSHA &bull; ${oshaCnt} CIT`;
+        pillRow.insertAdjacentHTML("beforeend", `<span class="pill ${cls}">${label}</span>`);
+      }
+    });
+
+    // C. Upgrade Expanded Row -> Pre-Bind Risk Analysis Panel
+    if (!expandedId) return;
+    const r = ALL_ROWS.find(x => x.ledger_id === expandedId);
+    const det = document.querySelector(".detail");
+    if (!r || !det) return;
+
+    const lockedBox = det.querySelector(".sr-hunt-locked");
+    if (lockedBox && !det.querySelector(".sr-pb-public-wrap")) {
+      lockedBox.innerHTML = `
+        <span>🔒 <strong style="color:#E2E8F0;">Pre-Bind Risk Analysis &amp; Underwriting Wedge</strong> — Sign in to unlock entity identity, incumbent difficulty, dynamic "Why now:" narrative, and Dossier PDF.</span>
+        <span class="mono" style="color:#D5B893; font-size:11px;">BROKER PORTAL ONLY</span>
+      `;
+      const pubWrap = document.createElement("div");
+      pubWrap.className = "sr-pb-public-wrap";
+      pubWrap.innerHTML = buildPreBindGridHtml(r);
+      det.insertBefore(pubWrap, lockedBox);
+      return;
+    }
+
+    const card = det.querySelector(".sr-hunt-card");
+    if (!card || card.dataset.pbUpgraded === "1") return;
+    card.dataset.pbUpgraded = "1";
+
+    const titleEl = card.querySelector(".sr-hunt-title");
+    if (titleEl) titleEl.textContent = "PRE-BIND RISK ANALYSIS";
+
+    const wedgeEl = card.querySelector(".sr-hunt-wedge");
+    const whyNowText = buildWhyNow(r);
+    if (wedgeEl) {
+      wedgeEl.insertAdjacentHTML("beforebegin", buildPreBindGridHtml(r));
+      wedgeEl.innerHTML = `<div class="sr-why-label">"WHY NOW:" UNDERWRITING CONVERSATION WEDGE</div><div>${escHtml(whyNowText)}</div>`;
+    }
+
+    // Append new enrichment trigger pills to footer
+    const pillWrap = card.querySelector(".sr-clock-pills");
+    if (pillWrap) {
+      const extraPills = [];
+      if (Number(r.power_units_delta || 0) > 0) extraPills.push(`Fleet +${r.power_units_delta} Units`);
+      if (Number(r.mcs150_mileage || 0) >= 500000) extraPills.push(`Mileage: ${fmtMiles(r.mcs150_mileage)}`);
+      if (Number(r.dol_active_participants || 0) > 0) extraPills.push(`Form 5500: ${Number(r.dol_active_participants).toLocaleString()} Workers`);
+      if (Number(r.osha_violation_count || 0) > 0) {
+        extraPills.push(`OSHA: ${fmtMoney(r.osha_penalty_total)}${r.osha_top_cfr_plain ? " (" + r.osha_top_cfr_plain + ")" : ""}`);
+      }
+      extraPills.forEach(txt => {
+        const sp = document.createElement("span");
+        sp.className = "sr-clock-pill";
+        sp.textContent = txt;
+        pillWrap.appendChild(sp);
+      });
+    }
+
+    // Upgrade Copy Call Brief to include full Pre-Bind telemetry
+    const copyBtn = card.querySelector("#srCopyBriefBtn");
+    if (copyBtn) {
+      const diffLabel = card.querySelector(".sr-diff-badge")?.textContent?.trim() || "";
+      copyBtn.onclick = () => {
+        const drivers = Math.max(Number(r.driver_total || 0), Number(r.total_drivers || 0));
+        const brief = [
+          `PRE-BIND RISK ANALYSIS: ${r.business_name || r.ledger_id} (${r.city || ""}, WA)`,
+          `PRINCIPAL: ${r.principal_name || "—"} | PHONE: ${r.phone_number || "—"}`,
+          `COVERAGE: ${fmtCompact(r.insurance_amount)} Primary GL | CARRIER: ${r.insurance_carrier || "—"} | AGENCY: ${r.insurance_agency || "Unlisted"} (${diffLabel})`,
+          `X-DATE: ${r.insurance_expiration_date || "—"} | LIC: ${r.contractor_license_number || "—"}`,
+          `FMCSA FLEET: ${r.power_units || 0} Units (Delta ${r.power_units_delta || 0}) / ${drivers} Drivers | ${fmtMiles(r.mcs150_mileage)} | ${r.crash_count_24m || 0} Crashes / ${r.vehicle_oos_rate || 0}% OOS`,
+          `FORM 5500 PROXY: ${r.dol_active_participants || 0} Active Participants (${r.dol_plan_type || "Unmatched"})`,
+          `OSHA / DOSH: ${r.osha_violation_count || 0} Citations | ${fmtMoney(r.osha_penalty_total)} Penalties | Top Hazard: ${r.osha_top_cfr_plain || "None"}`,
+          `WHY NOW: ${whyNowText}`
+        ].join("\n");
+        navigator.clipboard.writeText(brief).then(() => {
+          copyBtn.textContent = "Copied ✓";
+          setTimeout(() => { copyBtn.textContent = "Copy Call Brief"; }, 1800);
+        });
+      };
+    }
+  };
+})();
+</script>
 </body>
 </html>
