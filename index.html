@@ -1480,10 +1480,11 @@ init();
       const rows = window.getFiltered();
       if (!rows.length) return;
       const cols = [
-        "business_name","principal_name","phone_number","address","city","state","zip_code",
-        "contractor_license_number","specialty_description","insurance_carrier","insurance_agency",
-        "insurance_amount","insurance_expiration_date","public_works_total_volume","public_works_count",
-        "usdot_number","power_units","crash_count_24m","vehicle_oos_rate","dosh_reactive_24m"
+        "business_name","principal_name","phone_number","asbestos_contact_email","address","city","state","zip_code",
+        "contractor_license_number","specialty_description","is_asbestos_certified","asbestos_cert_num","asbestos_exp_date",
+        "insurance_carrier","insurance_agency","insurance_amount","insurance_expiration_date",
+        "public_works_total_volume","public_works_count","usdot_number","power_units",
+        "crash_count_24m","vehicle_oos_rate","dosh_reactive_24m"
       ];
       const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
       const csv = [cols.join(","), ...rows.map(r => cols.map(c => esc(r[c])).join(","))].join("\n");
