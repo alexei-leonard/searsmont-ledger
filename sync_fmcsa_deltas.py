@@ -119,3 +119,6 @@ for i in range(0, len(updates), 500):
     sb.table(TABLE_NAME).upsert(updates[i:i + 500], on_conflict=PK_COL).execute()
 
 print(f"DONE! Synced {len(updates):,} fleets ({growth_count:,} showing net power-unit growth).")
+print("4/4 Updating monthly WA carrier appetite snapshot...")
+snap_res = sb.rpc("take_wa_carrier_snapshot").execute()
+print(f"   Logged {snap_res.data:,} carrier/trade appetite buckets for current month.")
