@@ -948,7 +948,7 @@ init();
     while (true) {
       let q = sb.from(tableName).select("*").range(from, from + pageSize - 1);
       if (useMaster) {
-        q = q.gte("insurance_amount", 1000000).lt("insurance_amount", 10000000);
+        q = q.or("and(insurance_amount.gte.1000000,insurance_amount.lt.10000000),is_asbestos_certified.eq.true");
       }
       const { data, error } = await q;
       if (error) {
@@ -1773,6 +1773,105 @@ init();
   overlay.addEventListener("click", (e) => {
     if (e.target === overlay) closeModal();
   });
+})();
+</script>
+<script>
+// === SEARSMONT ASBESTOS / CPL FILTER & BADGE MODULE ===
+(function initAsbestosModule() {
+  let asbestosOnly = false;
+
+  const st = document.createElement("style");
+  st.textContent = `
+    #srAsbestosBtn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 12px; border-radius: 4px; font-size: 12px; font-weight: 600;
+      cursor: pointer; font-family: 'IBM Plex Sans', sans-serif;
+      background: #141D2E; color: #F1F5F9; border: 1px solid rgba(97, 120, 145, 0.45);
+      transition: all .15s; white-space: nowrap;
+    }
+    #srAsbestosBtn:hover { border-color: #6EE7B7; color: #6EE7B7; }
+    #srAsbestosBtn.active {
+      background: rgba(16, 185, 129, 0.22); color: #6EE7B7; border-color: #34D399;
+    }
+    .pill-asbestos {
+      background: rgba(16, 185, 129, 0.18) !important;
+      color: #6EE7B7 !important;
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      font-weight: 600;
+    }
+  `;
+  document.head.appendChild(st);
+
+  // Inject button right next to 2+ Clocks
+  const cmdRight = document.getElementById("srCmdRight");
+  const clocksBtn = document.getElementById("srClocksBtn");
+  if (cmdRight) {
+    const asbBtn = document.createElement("button");
+    asbBtn.type = "button";
+    asbBtn.id = "srAsbestosBtn";
+    asbBtn.textContent = "Asbestos / CPL";
+    asbBtn.title = "Isolate WA L&I certified asbestos abatement contractors (CPL / Environmental)";
+    asbBtn.onclick = () => {
+      asbestosOnly = !asbestosOnly;
+      asbBtn.classList.toggle("active", asbestosOnly);
+      render();
+    };
+    cmdRight.insertBefore(asbBtn, clocksBtn || cmdRight.firstChild);
+  }
+
+  // Clear on Reset All Filters
+  const resetBtn = document.getElementById("srResetFiltersBtn");
+  if (resetBtn) {
+    resetBtn.addEventListener("click", () => {
+      asbestosOnly = false;
+      document.getElementById("srAsbestosBtn")?.classList.remove("active");
+    });
+  }
+
+  // Hook into getFiltered()
+  const _prevGetFiltered = window.getFiltered;
+  window.getFiltered = function() {
+    const base = _prevGetFiltered();
+    if (!asbestosOnly) return base;
+    return base.filter(r => r.is_asbestos_certified === true);
+  };
+
+  // Hook into render() for row badges + expanded detail
+  const _prevRender = window.render;
+  window.render = function() {
+    _prevRender();
+
+    const rows = window.getFiltered().slice(0, 150);
+    const rowEls = document.querySelectorAll("#tableBody > .row");
+    rowEls.forEach((el, i) => {
+      const r = rows[i];
+      if (!r || !r.is_asbestos_certified) return;
+      const pillRow = el.querySelector(":scope > div:first-child > div:first-child");
+      if (pillRow && !pillRow.querySelector(".pill-asbestos")) {
+        pillRow.insertAdjacentHTML("beforeend", `<span class="pill pill-asbestos">ASBESTOS / CPL</span>`);
+      }
+    });
+
+    if (expandedId) {
+      const r = ALL_ROWS.find(x => x.ledger_id === expandedId);
+      const det = document.querySelector(".detail");
+      if (r && r.is_asbestos_certified && det && !det.querySelector(".sr-asb-detail")) {
+        const authed = !!document.querySelector(".sr-live-dot");
+        const cols = det.querySelectorAll(":scope > div");
+        if (cols.length >= 5) {
+          const asbHtml = authed
+            ? `<div class="sr-asb-detail mono" style="margin-top:6px; font-size:11px; color:#6EE7B7;">
+                 L&amp;I Asbestos: ${r.asbestos_cert_num || "Certified"} (Exp. ${r.asbestos_exp_date || "—"})
+                 ${r.asbestos_contact_email ? `<br><a href="mailto:${r.asbestos_contact_email}" style="color:#D5B893; text-decoration:none;">${r.asbestos_contact_email}</a>` : ""}
+               </div>`
+            : `<div class="sr-asb-detail mono" style="margin-top:6px; font-size:11px; color:#6EE7B7;">
+                 L&amp;I Asbestos Certified (Exp. ${r.asbestos_exp_date || "—"})
+               </div>`;
+          cols[4].insertAdjacentHTML("beforeend", asbHtml);
+        }
+      }
+    }
+  };
 })();
 </script>
 </body>
