@@ -2632,5 +2632,393 @@ init();
   };
 })();
 </script>
+<script>
+// === SEARSMONT STEP 5: UPGRADED PDF DOSSIER, CSV EXPORT & WA IMIS TRANSLATOR ===
+(function initStep5ExportsAndTranslator() {
+  const isBrokerView = () => !!document.querySelector(".sr-live-dot");
+
+  function fmtMiles(n) {
+    const v = Number(n || 0);
+    if (!v || isNaN(v)) return "—";
+    if (v >= 1e6) return (v / 1e6).toFixed(1) + "M mi/yr";
+    if (v >= 1e3) return Math.round(v / 1e3).toLocaleString() + "K mi/yr";
+    return v.toLocaleString() + " mi/yr";
+  }
+
+  // Translate legacy DOL IMIS WA DOSH numeric codes (which drop the "296-" prefix)
+  const WA_IMIS_MAP = [
+    ["15500610", "Construction Motor Vehicles (WAC 296-155-610)"],
+    ["1550065",  "Trenching & Excavation (WAC 296-155)"],
+    ["15500245", "Fall Protection (WAC 296-155)"],
+    ["15500246", "Fall Protection (WAC 296-155)"],
+    ["15500110", "Accident Prevention Program (WAC 296-155-110)"],
+    ["15500120", "First Aid & Crew Safety (WAC 296-155-120)"],
+    ["15500200", "Personal Protective Equipment (WAC 296-155-200)"],
+    ["1550044",  "Electrical Safety (WAC 296-155)"],
+    ["1550048",  "Ladders & Stairways (WAC 296-155)"],
+    ["155005",   "Cranes, Hoists & Rigging (WAC 296-155)"],
+    ["155003",   "Jobsite Tools & Traffic Control (WAC 296-155)"],
+    ["155",      "WA Construction Safety (WAC 296-155)"],
+    ["880",      "Fall Protection (WAC 296-880)"],
+    ["874",      "Scaffolding (WAC 296-874)"],
+    ["876",      "Ladders (WAC 296-876)"],
+    ["800",      "WA Core Safety Rules (WAC 296-800)"],
+    ["062",      "Asbestos / Health Hazards (WAC 296-62)"],
+    ["024",      "General Safety & Health (WAC 296-24)"]
+  ];
+
+  function translateHazard(raw) {
+    if (!raw) return "";
+    const s = String(raw).trim();
+    if (!/^\d{6,}$/.test(s)) return s; // Already plain English
+    for (const [prefix, label] of WA_IMIS_MAP) {
+      if (s.startsWith(prefix)) return label;
+    }
+    return `WA DOSH Std (${s})`;
+  }
+
+  // 1. Upgrade Export CSV to include all FMCSA, Form 5500 & OSHA enrichment columns
+  const csvBtn = document.getElementById("srExportCsvBtn");
+  if (csvBtn) {
+    csvBtn.onclick = () => {
+      if (!isBrokerView()) {
+        alert("Sign in to Broker View to export unmasked contractor CSVs.");
+        return;
+      }
+      const rows = window.getFiltered();
+      if (!rows.length) return;
+      const cols = [
+        "business_name", "principal_name", "phone_number", "asbestos_contact_email",
+        "address", "city", "state", "zip_code",
+        "contractor_license_number", "specialty_description",
+        "is_asbestos_certified", "asbestos_cert_num", "asbestos_exp_date",
+        "insurance_carrier", "insurance_agency", "insurance_amount", "insurance_expiration_date",
+        "public_works_total_volume", "public_works_count",
+        "usdot_number", "power_units", "power_units_delta", "driver_total", "mcs150_mileage",
+        "crash_count_24m", "vehicle_oos_rate", "dosh_reactive_24m",
+        "dol_active_participants", "dol_plan_type",
+        "osha_violation_count", "osha_penalty_total", "osha_top_cfr_plain", "osha_last_inspection"
+      ];
+      const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const csv = [
+        cols.join(","),
+        ...rows.map(r => cols.map(c => {
+          const val = c === "osha_top_cfr_plain" ? translateHazard(r[c]) : r[c];
+          return esc(val);
+        }).join(","))
+      ].join("\n");
+
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `searsmont_wa_contractors_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    };
+  }
+
+  // 2. Upgraded 1-Page Executive PDF Dossier (with FMCSA Mileage, Form 5500 & OSHA)
+  function buildEnhancedPdf(r, cleanWedge, diffLabel, triggerList) {
+    if (typeof pdfMake === "undefined") {
+      alert("PDF engine still loading—try again in a second.");
+      return;
+    }
+
+    const dLeft = typeof daysUntil === "function" ? daysUntil(r.insurance_expiration_date) : null;
+    const prem = typeof estAnnualPrem === "function" ? estAnnualPrem(r) : 0;
+    const comm = prem * 0.12;
+    const esPaper = typeof isES === "function" ? isES(r.insurance_carrier) : false;
+    const pwVol = Number(r.public_works_total_volume || 0);
+
+    const units = Number(r.power_units || 0);
+    const delta = Number(r.power_units_delta || 0);
+    const drivers = Math.max(Number(r.driver_total || 0), Number(r.total_drivers || 0));
+    const mileage = Number(r.mcs150_mileage || 0);
+    const oosCount = Number(r.vehicle_oos_count || 0);
+    const inspCount = Number(r.inspections_24m || 0);
+    const oosRate = Number(r.vehicle_oos_rate || 0);
+    const crashes = Number(r.crash_count_24m || 0);
+    const doshInsp = Number(r.dosh_insp_24m || 0);
+    const doshReact = Number(r.dosh_reactive_24m || 0);
+
+    const emp = Number(r.dol_active_participants || 0);
+    const estPayroll = emp > 0 ? "~" + fmtCompact(emp * 72000) : "—";
+    const oshaCnt = Number(r.osha_violation_count || 0);
+    const oshaPen = Number(r.osha_penalty_total || 0);
+    const topHazard = translateHazard(r.osha_top_cfr_plain);
+
+    const addr = [r.address, r.city, r.state, r.zip_code].filter(Boolean).join(", ") || "—";
+    const todayStr = new Date().toISOString().slice(0, 10);
+
+    const fleetLine = units > 0
+      ? `${units.toLocaleString()} Units${delta > 0 ? " (+" + delta + ")" : ""} / ${drivers.toLocaleString()} Drivers`
+      : "No active USDOT fleet";
+
+    const oshaLine = oshaCnt > 0
+      ? `${oshaCnt} Cit. • ${fmtMoney(oshaPen)}${r.osha_last_inspection ? " (" + r.osha_last_inspection + ")" : ""}`
+      : "0 Historical Citations";
+
+    const kpiCell = (label, val, sub, accent) => ({
+      stack: [
+        { text: label.toUpperCase(), fontSize: 7.2, color: accent ? "#8C6229" : "#64748B", bold: true, margin: [0, 0, 0, 2] },
+        { text: val, fontSize: 13, bold: true, color: "#141D2E" },
+        { text: sub, fontSize: 7.2, color: "#64748B", margin: [0, 2, 0, 0] }
+      ],
+      fillColor: accent ? "#F7F0E4" : "#F8FAFC",
+      margin: [6, 5, 6, 5]
+    });
+
+    const kvRow = (k, v, valColor) => [
+      { text: k, fontSize: 8, color: "#64748B", margin: [0, 2.5, 0, 2.5] },
+      { text: v || "—", fontSize: 8, bold: true, color: valColor || "#141D2E", alignment: "right", margin: [0, 2.5, 0, 2.5] }
+    ];
+
+    const docDefinition = {
+      pageSize: "LETTER",
+      pageMargins: [34, 28, 34, 34],
+      defaultStyle: { font: "Roboto", color: "#141D2E" },
+      content: [
+        // 1. Masthead
+        {
+          columns: [
+            {
+              stack: [
+                { text: "SEARSMONT RISK", fontSize: 14.5, bold: true, color: "#141D2E", characterSpacing: 0.8 },
+                { text: "WA COMMERCIAL EXPOSURE & PLACEMENT BRIEF", fontSize: 7.5, color: "#8C6229", bold: true, characterSpacing: 1 }
+              ]
+            },
+            {
+              stack: [
+                { text: `GENERATED ${todayStr}`, fontSize: 7.5, color: "#64748B", alignment: "right" },
+                { text: "CONFIDENTIAL • BROKER WORK PRODUCT", fontSize: 7.5, bold: true, color: "#8B3A3A", alignment: "right", margin: [0, 2, 0, 0] }
+              ]
+            }
+          ],
+          margin: [0, 0, 0, 9]
+        },
+
+        // 2. Dark Navy Header Banner
+        {
+          table: {
+            widths: ["*"],
+            body: [[
+              {
+                fillColor: "#141D2E",
+                margin: [14, 10, 14, 10],
+                stack: [
+                  {
+                    columns: [
+                      {
+                        width: "*",
+                        stack: [
+                          { text: (r.business_name || r.ledger_id || "ACCOUNT").toUpperCase(), fontSize: 13.5, bold: true, color: "#FFFFFF" },
+                          {
+                            text: `${(r.city || "WA").toUpperCase()}, ${r.state || "WA"}  •  ${r.specialty_description || "GENERAL CONTRACTOR"}  •  L&I LIC #${r.contractor_license_number || "—"}${r.usdot_number ? "  •  USDOT #" + r.usdot_number : ""}`,
+                            fontSize: 7.8, color: "#D5B893", margin: [0, 3, 0, 0]
+                          }
+                        ]
+                      },
+                      {
+                        width: "auto",
+                        text: diffLabel || "MIDDLE-MARKET TARGET",
+                        fontSize: 7.3, bold: true, color: "#D5B893", alignment: "right", margin: [10, 2, 0, 0]
+                      }
+                    ]
+                  },
+                  {
+                    text: `ACTIVE TRIGGERS: ${triggerList.length ? triggerList.join("   |   ") : "Standard Renewal Monitoring"}`,
+                    fontSize: 7.3, color: "#CBD5E1", margin: [0, 7, 0, 0]
+                  }
+                ]
+              }
+            ]]
+          },
+          layout: "noBorders",
+          margin: [0, 0, 0, 10]
+        },
+
+        // 3. 4-Column KPI Strip
+        {
+          table: {
+            widths: ["*", "*", "*", "*"],
+            body: [[
+              kpiCell("Primary GL Limit", fmtCompact(r.insurance_amount), esPaper ? "E&S / Surplus Paper" : "Standard / Admitted", false),
+              kpiCell("Policy X-Date", r.insurance_expiration_date || "—", dLeft !== null ? `${dLeft} days to renewal` : "Renewal window", false),
+              kpiCell("Public Works Vol.", pwVol > 0 ? fmtCompact(pwVol) : "Private", pwVol > 0 ? `${(r.public_works_count || 0).toLocaleString()} WA PW awards` : "Private commercial", false),
+              kpiCell("Est. Annual Prem.", fmtCompact(prem), `~${fmtCompact(comm)} est. comm (12%)`, true)
+            ]]
+          },
+          layout: {
+            hLineColor: () => "#CBD5E1",
+            vLineColor: () => "#CBD5E1",
+            hLineWidth: () => 0.75,
+            vLineWidth: () => 0.75
+          },
+          margin: [0, 0, 0, 11]
+        },
+
+        // 4. Two-Column Pre-Bind Intelligence Matrix (Balanced 8x8)
+        {
+          columns: [
+            {
+              width: "49%",
+              stack: [
+                { text: "INCUMBENT & EXPOSURE PROFILE", fontSize: 8.2, bold: true, color: "#141D2E", margin: [0, 0, 0, 4] },
+                {
+                  table: {
+                    widths: ["42%", "58%"],
+                    body: [
+                      kvRow("Incumbent Carrier", r.insurance_carrier || "—", esPaper ? "#8B3A3A" : "#141D2E"),
+                      kvRow("Paper Class", esPaper ? "E&S / Surplus Lines" : "Admitted / Standard", esPaper ? "#8B3A3A" : "#1E6F50"),
+                      kvRow("Incumbent Agency", r.insurance_agency || "Unlisted / Direct", r.insurance_agency ? "#141D2E" : "#1E6F50"),
+                      kvRow("Surety Bond", r.bond_company ? `${r.bond_company} (${fmtMoney(r.bond_amount)})` : fmtMoney(r.bond_amount)),
+                      kvRow("Form 5500 Workers", emp > 0 ? `${emp.toLocaleString()} Active (${r.dol_plan_type || "ERISA"})` : "Unmatched"),
+                      kvRow("Est. Payroll Proxy", estPayroll, emp > 0 ? "#8C6229" : "#64748B"),
+                      kvRow("Licensed Since", r.license_effective_date || "—"),
+                      kvRow("Latest PW Award", r.last_award_date || "Private Commercial")
+                    ]
+                  },
+                  layout: {
+                    hLineWidth: (i, node) => (i === 0 || i === node.table.body.length ? 1 : 0.4),
+                    vLineWidth: () => 0,
+                    hLineColor: (i) => (i === 0 ? "#141D2E" : "#E2E8F0")
+                  }
+                }
+              ]
+            },
+            { width: "2%", text: "" },
+            {
+              width: "49%",
+              stack: [
+                { text: "FLEET, SAFETY & ENFORCEMENT", fontSize: 8.2, bold: true, color: "#141D2E", margin: [0, 0, 0, 4] },
+                {
+                  table: {
+                    widths: ["40%", "60%"],
+                    body: [
+                      kvRow("USDOT Fleet", fleetLine),
+                      kvRow("Annual Mileage", mileage > 0 ? fmtMiles(mileage) : "—"),
+                      kvRow("FMCSA OOS Rate", inspCount > 0 ? `${oosRate}% OOS (${oosCount}/${inspCount} insp)` : "No 24m inspections", oosCount > 0 ? "#8B3A3A" : "#141D2E"),
+                      kvRow("FMCSA Crashes", crashes > 0 ? `${crashes} Reportable Crash${crashes === 1 ? "" : "es"}` : "0 Crashes", crashes > 0 ? "#8B3A3A" : "#1E6F50"),
+                      kvRow("WA DOSH (24m)", doshInsp > 0 ? `${doshInsp} Insp (${doshReact} Reactive) • ${r.dosh_last_date || "—"}` : "0 Inspections", doshReact > 0 ? "#9E531A" : "#141D2E"),
+                      kvRow("OSHA History", oshaLine, oshaPen >= 10000 ? "#8B3A3A" : "#141D2E"),
+                      kvRow("Top Hazard Std", topHazard || "—", oshaCnt > 0 ? "#9E531A" : "#64748B"),
+                      kvRow("Asbestos / CPL", r.is_asbestos_certified ? `${r.asbestos_cert_num || "Certified"} (Exp ${r.asbestos_exp_date || "—"})` : "Not Certified", r.is_asbestos_certified ? "#1E6F50" : "#64748B")
+                    ]
+                  },
+                  layout: {
+                    hLineWidth: (i, node) => (i === 0 || i === node.table.body.length ? 1 : 0.4),
+                    vLineWidth: () => 0,
+                    hLineColor: (i) => (i === 0 ? "#141D2E" : "#E2E8F0")
+                  }
+                }
+              ]
+            }
+          ],
+          margin: [0, 0, 0, 11]
+        },
+
+        // 5. Clean Pre-Bind "Why Now:" Narrative Box (No duplicated label mashup)
+        {
+          table: {
+            widths: ["*"],
+            body: [[
+              {
+                fillColor: "#F7F0E4",
+                margin: [12, 9, 12, 9],
+                stack: [
+                  { text: 'PRE-BIND RISK ANALYSIS — "WHY NOW:" UNDERWRITING WEDGE', fontSize: 7.8, bold: true, color: "#8C6229", characterSpacing: 0.6, margin: [0, 0, 0, 4] },
+                  { text: cleanWedge || "Lead with renewal timing and multi-line remarketing benchmark.", fontSize: 9, lineHeight: 1.38, color: "#141D2E" }
+                ]
+              }
+            ]]
+          },
+          layout: {
+            hLineWidth: () => 0.75,
+            vLineWidth: (i) => (i === 0 ? 3 : 0.75),
+            hLineColor: () => "#DEC496",
+            vLineColor: (i) => (i === 0 ? "#B8863C" : "#DEC496")
+          },
+          margin: [0, 0, 0, 11]
+        },
+
+        // 6. Decision-Maker & Contact Block
+        { text: "DECISION-MAKER & DIRECT CONTACT", fontSize: 8.2, bold: true, color: "#141D2E", margin: [0, 0, 0, 4] },
+        {
+          table: {
+            widths: ["25%", "22%", "25%", "28%"],
+            body: [
+              [
+                { text: "PRINCIPAL", fontSize: 7.2, bold: true, color: "#64748B", fillColor: "#F1F5F9", margin: [4, 3.5, 4, 3.5] },
+                { text: "PHONE", fontSize: 7.2, bold: true, color: "#64748B", fillColor: "#F1F5F9", margin: [4, 3.5, 4, 3.5] },
+                { text: "DIRECT EMAIL", fontSize: 7.2, bold: true, color: "#64748B", fillColor: "#F1F5F9", margin: [4, 3.5, 4, 3.5] },
+                { text: "MAILING ADDRESS", fontSize: 7.2, bold: true, color: "#64748B", fillColor: "#F1F5F9", margin: [4, 3.5, 4, 3.5] }
+              ],
+              [
+                { text: r.principal_name || "—", fontSize: 8.2, bold: true, margin: [4, 5, 4, 5] },
+                { text: r.phone_number || "—", fontSize: 8.2, bold: true, margin: [4, 5, 4, 5] },
+                { text: r.asbestos_contact_email || "—", fontSize: 8.2, bold: true, color: r.asbestos_contact_email ? "#1E6F50" : "#64748B", margin: [4, 5, 4, 5] },
+                { text: addr, fontSize: 7.8, margin: [4, 5, 4, 5] }
+              ]
+            ]
+          },
+          layout: {
+            hLineColor: () => "#CBD5E1",
+            vLineColor: () => "#CBD5E1",
+            hLineWidth: () => 0.6,
+            vLineWidth: () => 0.6
+          }
+        }
+      ],
+      footer: {
+        columns: [
+          { text: "Searsmont Valley Management, LLC  •  ledger.searsmontrisk.com", fontSize: 7, color: "#94A3B8", margin: [34, 0, 0, 0] },
+          { text: "Data: WA L&I, Public Works, USDOT/FMCSA, DOL Form 5500 & OSHA/DOSH Filings", fontSize: 7, color: "#94A3B8", alignment: "right", margin: [0, 0, 34, 0] }
+        ]
+      }
+    };
+
+    const slug = (r.business_name || r.ledger_id || "Account").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 40);
+    pdfMake.createPdf(docDefinition).download(`Searsmont_Dossier_${slug}.pdf`);
+  }
+
+  // 3. Hook render() to translate raw WA IMIS codes live & rebind Download Dossier PDF
+  const _prevRender = window.render;
+  window.render = function () {
+    _prevRender();
+    if (!expandedId) return;
+
+    const r = ALL_ROWS.find(x => x.ledger_id === expandedId);
+    const det = document.querySelector(".detail");
+    if (!r || !det) return;
+
+    // Live-translate raw numeric WA IMIS codes inside the expanded panel
+    const rawCode = (r.osha_top_cfr_plain || "").trim();
+    const niceCode = translateHazard(rawCode);
+    if (rawCode && niceCode !== rawCode) {
+      det.querySelectorAll(".sr-pb-v, .sr-hunt-wedge div:last-child, .sr-clock-pill").forEach(el => {
+        if (el.textContent && el.textContent.includes(rawCode)) {
+          el.textContent = el.textContent.replaceAll(rawCode, niceCode);
+        }
+      });
+    }
+
+    // Rebind Download Dossier PDF button with clean wedge extraction & full matrix
+    const card = det.querySelector(".sr-hunt-card");
+    const pdfBtn = card?.querySelector("#srDownloadPdfBtn");
+    if (!card || !pdfBtn) return;
+
+    pdfBtn.onclick = () => {
+      const wedgeBody = card.querySelector(".sr-hunt-wedge > div:last-child");
+      let cleanWedge = (wedgeBody ? wedgeBody.textContent : card.querySelector(".sr-hunt-wedge")?.textContent || "").trim();
+      cleanWedge = cleanWedge.replace(/^"WHY NOW:"\s*UNDERWRITING CONVERSATION WEDGE\s*/i, "").trim();
+
+      const diffLabel = card.querySelector(".sr-diff-badge")?.textContent?.trim() || "";
+      const triggerList = Array.from(card.querySelectorAll(".sr-clock-pills .sr-clock-pill")).map(el => el.textContent.trim());
+      buildEnhancedPdf(r, cleanWedge, diffLabel, triggerList);
+    };
+  };
+})();
+</script>
 </body>
 </html>
