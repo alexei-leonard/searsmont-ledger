@@ -11,7 +11,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.10/pdfmake.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.10/vfs_fonts.js"></script>
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,400;1,9..144,500&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
 
   :root {
     --bg: #141D2E;
@@ -182,7 +182,148 @@
   .wrap {
     max-width: 1380px;
     margin: 0 auto;
-    padding: 18px 24px 64px;
+    padding: 22px 24px 64px;
+  }
+
+  /* Editorial Hero Title + Option 1 Segmented Toggle with Ingrained Slider */
+  .hero-header {
+    margin-bottom: 18px;
+  }
+  .hero-title {
+    margin: 0 0 8px;
+    font-size: clamp(26px, 3.2vw, 34px);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    color: #F8FAFC;
+  }
+  .hero-title em {
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-weight: 500;
+    color: var(--rose);
+    margin-left: 4px;
+  }
+  .hero-desc {
+    margin: 0 0 16px;
+    max-width: 780px;
+    font-size: 14px;
+    line-height: 1.55;
+    color: var(--ink-muted);
+  }
+
+  .seg-shell {
+    display: inline-flex;
+    align-items: stretch;
+    gap: 5px;
+    padding: 5px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+  .seg-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 15px;
+    border-radius: 7px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--ink-muted);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.16s ease;
+    user-select: none;
+  }
+  .seg-btn:hover:not(.active) {
+    color: var(--ink);
+    background: rgba(255, 255, 255, 0.04);
+  }
+  .seg-btn.active {
+    background: var(--tan);
+    color: var(--bg);
+    font-weight: 700;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  }
+  .seg-count {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(20, 29, 46, 0.55);
+    color: var(--ink-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .seg-btn.active .seg-count {
+    background: rgba(20, 29, 46, 0.18);
+    color: var(--bg);
+  }
+
+  /* Ingrained Public Works Volume Slider Inside the Active Tan Pill */
+  .seg-slider-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: 4px;
+    padding-left: 11px;
+    border-left: 1px solid rgba(20, 29, 46, 0.22);
+    transition: opacity 0.15s ease;
+  }
+  .seg-btn:not(.active) .seg-slider-wrap {
+    display: none;
+  }
+  .seg-slider-lbl {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    opacity: 0.78;
+    white-space: nowrap;
+  }
+  .seg-slider-val {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11.5px;
+    font-weight: 700;
+    min-width: 54px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .seg-range {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 112px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(20, 29, 46, 0.28);
+    outline: none;
+    cursor: pointer;
+    margin: 0;
+  }
+  .seg-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: var(--bg);
+    border: 2px solid #F8FAFC;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+    cursor: pointer;
+  }
+  .seg-range::-moz-range-thumb {
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: var(--bg);
+    border: 2px solid #F8FAFC;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+    cursor: pointer;
   }
 
   /* 5 Big KPI Cards */
@@ -217,6 +358,7 @@
     font-weight: 600;
     color: var(--ink);
     line-height: 1.2;
+    font-variant-numeric: tabular-nums;
   }
   .kpi-accent .kpi-val { color: var(--tan); }
   .kpi-micro {
@@ -230,7 +372,7 @@
   }
   .kpi-accent .kpi-micro { color: var(--tan); opacity: 0.9; }
 
-  /* Dark Esri Bubble Map (Matches Auctions) */
+  /* Dark Esri Bubble Map */
   .map-card {
     position: relative;
     z-index: 1;
@@ -457,14 +599,6 @@
     display: block;
     margin-bottom: 5px;
   }
-  .pw-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 4px;
-  }
-  input[type="range"] { accent-color: var(--tan); width: 100%; cursor: pointer; }
-  input[type="range"]:disabled { opacity: 0.35; cursor: not-allowed; }
   .reset-btn {
     width: 100%;
     padding: 8px 12px;
@@ -676,7 +810,7 @@
   .xd-future .xd-date { color: var(--urg-future); font-weight: 500; }
   .xd-future .xd-days { color: var(--urg-future); }
 
-  /* Slide-Out Account Brief Drawer (Exact Auctions Replica) */
+  /* Slide-Out Account Brief Drawer */
   .drawer-backdrop {
     display: none;
     position: fixed;
@@ -921,6 +1055,9 @@
     .kpi-strip { grid-template-columns: 1fr 1fr; }
     .price-grid { grid-template-columns: 1fr; }
     #contractorMap { height: 320px; }
+    .seg-shell { width: 100%; }
+    .seg-btn { flex: 1 1 auto; justify-content: center; flex-wrap: wrap; }
+    .seg-slider-wrap { border-left: none; padding-left: 0; margin-left: 0; width: 100%; justify-content: center; padding-top: 4px; border-top: 1px solid rgba(20, 29, 46, 0.18); }
   }
   @media (max-width: 520px) {
     .kpi-strip, .drawer-grid { grid-template-columns: 1fr; }
@@ -953,6 +1090,31 @@
 </header>
 
 <main class="wrap">
+  <!-- Editorial Title Block + Option 1 Dual Toggle with Ingrained PW Slider -->
+  <section class="hero-header">
+    <h1 class="hero-title">WA Commercial Contractor<em>Index</em></h1>
+    <p class="hero-desc">
+      Washington State middle-market commercial contractors ($1M–$9.9M primary GL) cross-matched across WA L&amp;I statutory filings, Public Works awards, FMCSA fleets, Form 5500 headcount, Asbestos/CPL, and WA DOSH / OSHA inspections. Entities masked for broker exclusivity.
+    </p>
+
+    <div class="seg-shell" role="tablist" aria-label="Contractor Market Segment">
+      <div class="seg-btn active" id="pwSegBtn" role="tab" aria-selected="true" tabindex="0">
+        <span>Public Works</span>
+        <span class="seg-count" id="pwCountBadge">—</span>
+        <div class="seg-slider-wrap" id="pwSliderWrap" title="Filter Public Works contractors by minimum total award volume">
+          <span class="seg-slider-lbl">Min Vol</span>
+          <input type="range" id="minVol" class="seg-range" min="0" max="25000000" step="500000" value="0" aria-label="Minimum Public Works Volume" />
+          <span class="seg-slider-val" id="minVolOut">Any PW</span>
+        </div>
+      </div>
+
+      <button type="button" class="seg-btn" id="privSegBtn" role="tab" aria-selected="false">
+        <span>Private Commercial</span>
+        <span class="seg-count" id="privCountBadge">—</span>
+      </button>
+    </div>
+  </section>
+
   <!-- 5 Big KPI Cards -->
   <section class="kpi-strip">
     <div class="kpi">
@@ -982,7 +1144,7 @@
     </div>
   </section>
 
-  <!-- Dark Esri WA Contractor Bubble Map (Matches Auctions) -->
+  <!-- Dark Esri WA Contractor Bubble Map -->
   <section class="map-card">
     <div class="map-header">
       <div class="map-title">
@@ -1045,18 +1207,6 @@
 
     <div class="filter-drawer" id="filterDrawer">
       <div class="drawer-grid">
-        <div>
-          <div class="pw-head">
-            <label for="pwToggle" class="field-label" style="margin:0; cursor:pointer;">Public Works Filter</label>
-            <label class="ios-switch" title="Toggle Public Works volume filter">
-              <input type="checkbox" id="pwToggle" />
-              <span class="ios-slider"></span>
-            </label>
-          </div>
-          <div class="mono" id="minVolOut" style="font-size:13.5px; font-weight:500; margin-bottom:4px; color:var(--ink-muted);">All Private + Public</div>
-          <input type="range" id="minVol" min="500000" max="25000000" step="500000" value="500000" disabled />
-        </div>
-
         <div>
           <label class="field-label" for="glFilter">Primary GL Limit</label>
           <select id="glFilter">
@@ -1160,7 +1310,7 @@
   </p>
 </main>
 
-<!-- Slide-Out Account Brief Drawer (Matches Auctions) -->
+<!-- Slide-Out Account Brief Drawer -->
 <div class="drawer-backdrop" id="drawerBackdrop"></div>
 <aside class="brief-drawer" id="briefDrawer" aria-hidden="true">
   <div class="drawer-head">
@@ -1306,7 +1456,6 @@
     "GOLDENDALE":"Klickitat","WHITE SALMON":"Klickitat","STEVENSON":"Skamania","RAYMOND":"Pacific","LONG BEACH":"Pacific"
   };
 
-  // Fallback city & county centroids if Supabase row lacks exact lat/lng
   const WA_CITY_COORDS = {
     "SEATTLE":[47.6062,-122.3321],"BELLEVUE":[47.6101,-122.2015],"KENT":[47.3809,-122.2348],"RENTON":[47.4829,-122.2171],
     "FEDERAL WAY":[47.3223,-122.3126],"KIRKLAND":[47.6769,-122.2060],"AUBURN":[47.3073,-122.2285],"REDMOND":[47.6740,-122.1215],
@@ -1377,6 +1526,8 @@
   const state = {
     isAuth: false,
     brokerView: false,
+    segment: "public", // "public" | "private"
+    minPwVol: 0,
     allRows: [],
     filtered: [],
     page: 1,
@@ -1455,7 +1606,6 @@
     const city = (r.city || "").trim().toUpperCase();
     const base = WA_CITY_COORDS[city] || (r._county ? WA_COUNTY_COORDS[r._county] : null);
     if (!base) return null;
-    // Small deterministic jitter (~2-4 miles) so city bubbles separate cleanly on the Esri map
     const h = hashStr(r._key);
     const angle = ((h & 0xffff) / 65535) * Math.PI * 2;
     const dist = 0.008 + (((h >>> 16) & 0xffff) / 65535) * 0.032;
@@ -1617,6 +1767,7 @@
     for (let i = 0; i < list.length; i++) {
       const r = list[i];
       r._key = String(r.contractor_license_number || r.ledger_id || `idx-${i}`);
+      r._pwVol = Number(r.public_works_total_volume || 0);
       r._isES = isES(r.insurance_carrier);
       r._prem = estAnnualPrem(r);
       r._days = daysUntil(r.insurance_expiration_date);
@@ -1638,7 +1789,7 @@
     return list;
   }
 
-  // --- Dark Esri Bubble Map (Matches Auctions) ---
+  // --- Dark Esri Bubble Map ---
   function initMap() {
     if (map) return;
     canvasRenderer = L.canvas({ padding: 0.5 });
@@ -1672,7 +1823,6 @@
     markerLayer.clearLayers();
     if (!state.mapOpen) return;
 
-    // Draw lower-priority blue dots first so high-distress red/tan bubbles sit on top
     const ordered = [...state.filtered].sort((a, b) => b._pinPrio - a._pinPrio);
     let plotted = 0;
 
@@ -1804,11 +1954,9 @@
     }
   }
 
-  // --- Unified Filtering Engine ---
-  function filterRows() {
+  // --- Unified Filtering Engine (Computes Both Segment Counts in One Pass) ---
+  function computeFiltered() {
     const waOnly = $("waOnlyToggle").checked;
-    const pwOn = $("pwToggle").checked;
-    const minVol = Number($("minVol").value);
     const gl = $("glFilter").value;
     const paper = $("paperFilter").value;
     const trade = $("tradeFilter").value;
@@ -1818,14 +1966,14 @@
     const xWin = $("xDateFilter").value;
     const q = $("searchInput").value.trim().toLowerCase();
 
-    const out = [];
+    const pwList = [];
+    const privList = [];
+
     for (let i = 0; i < state.allRows.length; i++) {
       const r = state.allRows[i];
       if (waOnly && (r.state || "WA").trim().toUpperCase() !== "WA") continue;
       if (state.asbestosOnly && r.is_asbestos_certified !== true) continue;
       if (state.clocksOnly && r._clocks.length < 2) continue;
-
-      if (pwOn && Number(r.public_works_total_volume || 0) < minVol) continue;
 
       const glAmt = Number(r.insurance_amount || 0);
       if (gl === "1m" && (glAmt < 1000000 || glAmt >= 2000000)) continue;
@@ -1872,14 +2020,19 @@
       }
 
       if (q && !r._search.includes(q)) continue;
-      out.push(r);
+
+      if (r._pwVol > 0) {
+        if (r._pwVol >= state.minPwVol) pwList.push(r);
+      } else {
+        privList.push(r);
+      }
     }
-    return out;
+
+    return { pwList, privList };
   }
 
   function updateMoreBadge() {
     let n = 0;
-    if ($("pwToggle").checked) n++;
     if ($("glFilter").value !== "all") n++;
     if ($("paperFilter").value !== "all") n++;
     if ($("tradeFilter").value !== "all") n++;
@@ -1892,20 +2045,23 @@
     btn.classList.toggle("has-active", n > 0);
   }
 
-  function applyFilters(resetPage = true) {
-    const pwOn = $("pwToggle").checked;
-    const minVolEl = $("minVol");
-    const minVolOut = $("minVolOut");
-    minVolEl.disabled = !pwOn;
-    if (pwOn) {
-      minVolOut.style.color = "var(--ink)";
-      minVolOut.textContent = fmtCompact(Number(minVolEl.value)) + "+";
-    } else {
-      minVolOut.style.color = "var(--ink-muted)";
-      minVolOut.textContent = "All Private + Public";
-    }
+  function syncSegmentUI() {
+    const isPub = state.segment === "public";
+    $("pwSegBtn").classList.toggle("active", isPub);
+    $("pwSegBtn").setAttribute("aria-selected", String(isPub));
+    $("privSegBtn").classList.toggle("active", !isPub);
+    $("privSegBtn").setAttribute("aria-selected", String(!isPub));
+    $("minVolOut").textContent = state.minPwVol === 0 ? "Any PW" : fmtCompact(state.minPwVol) + "+";
+  }
 
-    state.filtered = filterRows();
+  function applyFilters(resetPage = true) {
+    syncSegmentUI();
+    const { pwList, privList } = computeFiltered();
+
+    $("pwCountBadge").textContent = pwList.length.toLocaleString();
+    $("privCountBadge").textContent = privList.length.toLocaleString();
+
+    state.filtered = state.segment === "public" ? pwList : privList;
     if (resetPage) state.page = 1;
 
     updateMoreBadge();
@@ -2021,7 +2177,7 @@
     return pills.length ? pills.join("") : `<span style="color:var(--ink-dim); font-size:11.5px;">—</span>`;
   }
 
-  // --- Slide-Out Account Brief Drawer (Replicating Auctions) ---
+  // --- Slide-Out Account Brief Drawer ---
   function openDrawer(key) {
     const r = state.allRows.find(x => x._key === key);
     if (!r) return;
@@ -2043,7 +2199,7 @@
     const oshaCnt = Number(r.osha_violation_count || 0);
     const oshaPen = Number(r.osha_penalty_total || 0);
     const topCfr = translateHazard(r.osha_top_cfr_plain) || "None matched";
-    const pwVol = Number(r.public_works_total_volume || 0);
+    const pwVol = r._pwVol;
     const diff = getDifficulty(r.insurance_agency);
     const addr = [r.address, r.city, r.state, r.zip_code].filter(Boolean).join(", ") || "—";
 
@@ -2159,8 +2315,9 @@
     }
     if (!isBottom) container.style.display = "flex";
 
+    const segLabel = state.segment === "public" ? "public works" : "private commercial";
     container.innerHTML = `
-      <span>Showing <strong style="color:#F1F5F9;">${(start + 1).toLocaleString()}–${end.toLocaleString()}</strong> of <strong style="color:#F1F5F9;">${total.toLocaleString()}</strong> matching middle-market renewals</span>
+      <span>Showing <strong style="color:#F1F5F9;">${(start + 1).toLocaleString()}–${end.toLocaleString()}</strong> of <strong style="color:#F1F5F9;">${total.toLocaleString()}</strong> matching ${segLabel} renewals</span>
       <div class="pg-controls">
         <button type="button" class="pg-btn" data-act="first" ${state.page <= 1 ? "disabled" : ""}>«</button>
         <button type="button" class="pg-btn" data-act="prev" ${state.page <= 1 ? "disabled" : ""}>← Prev</button>
@@ -2214,7 +2371,7 @@
       const rank = start + idx + 1;
       const isSel = state.selectedKey === r._key;
       const hasAgency = Boolean(r.insurance_agency && r.insurance_agency.trim());
-      const pwVol = Number(r.public_works_total_volume || 0);
+      const pwVol = r._pwVol;
       const d = r._days;
 
       let xdCls = "xd-future";
@@ -2291,7 +2448,7 @@
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `searsmont_wa_contractors_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `searsmont_wa_${state.segment}_${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -2309,7 +2466,7 @@
     const prem = r._prem;
     const comm = prem * 0.12;
     const esPaper = r._isES;
-    const pwVol = Number(r.public_works_total_volume || 0);
+    const pwVol = r._pwVol;
 
     const units = Number(r.power_units || 0);
     const delta = Number(r.power_units_delta || 0);
@@ -2540,14 +2697,40 @@
   }
 
   // --- Event Binding ---
+  $("pwSegBtn").addEventListener("click", () => {
+    if (state.segment !== "public") {
+      state.segment = "public";
+      applyFilters(true);
+    }
+  });
+  $("pwSegBtn").addEventListener("keydown", e => {
+    if ((e.key === "Enter" || e.key === " ") && e.target === $("pwSegBtn")) {
+      e.preventDefault();
+      state.segment = "public";
+      applyFilters(true);
+    }
+  });
+  $("privSegBtn").addEventListener("click", () => {
+    if (state.segment !== "private") {
+      state.segment = "private";
+      applyFilters(true);
+    }
+  });
+
+  $("pwSliderWrap").addEventListener("click", e => e.stopPropagation());
+  $("minVol").addEventListener("input", e => {
+    state.segment = "public";
+    state.minPwVol = Number(e.target.value) || 0;
+    applyFilters(true);
+  });
+
   $("searchInput").addEventListener("input", () => {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => applyFilters(true), 120);
   });
 
-  ["waOnlyToggle", "pwToggle", "glFilter", "paperFilter", "tradeFilter", "agencyFilter", "fleetFilter", "tenureFilter", "xDateFilter"]
+  ["waOnlyToggle", "glFilter", "paperFilter", "tradeFilter", "agencyFilter", "fleetFilter", "tenureFilter", "xDateFilter"]
     .forEach(id => $(id).addEventListener("change", () => applyFilters(true)));
-  $("minVol").addEventListener("input", () => applyFilters(true));
 
   $("asbestosBtn").addEventListener("click", () => {
     state.asbestosOnly = !state.asbestosOnly;
@@ -2570,14 +2753,14 @@
     $("searchInput").value = "";
     $("xDateFilter").value = "all";
     $("tenureFilter").value = "all";
-    $("pwToggle").checked = false;
-    $("minVol").value = 500000;
     $("glFilter").value = "all";
     $("paperFilter").value = "all";
     $("tradeFilter").value = "all";
     $("agencyFilter").value = "all";
     $("fleetFilter").value = "all";
     $("waOnlyToggle").checked = true;
+    state.minPwVol = 0;
+    $("minVol").value = 0;
     state.asbestosOnly = false;
     state.clocksOnly = false;
     $("asbestosBtn").classList.remove("asb-active");
