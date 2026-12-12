@@ -20,7 +20,8 @@
     --tan: #D5B893;
     --tan-hover: #E5C9A3;
     --oxblood: #8C2D33;
-    --rose: #E28B8B;
+    --rose: #E8836B;
+    --green: #34D399;
     --ink: #F1F5F9;
     --ink-muted: #94A3B8;
     --ink-dim: #617891;
@@ -34,10 +35,14 @@
     --urg-prime-bg: rgba(52, 211, 153, 0.14);
     --urg-future: #617891;
 
-    /* Mild Pop-Out Exposure Trigger Pills */
+    /* Exposure Trigger Pills */
     --tp-red: #F3B3B3;
     --tp-red-bg: rgba(140, 45, 51, 0.36);
     --tp-red-bd: rgba(226, 139, 139, 0.42);
+
+    --tp-green: #6EE7B7;
+    --tp-green-bg: rgba(16, 185, 129, 0.16);
+    --tp-green-bd: rgba(52, 211, 153, 0.40);
 
     --tp-blue: #93C5FD;
     --tp-blue-bg: rgba(59, 130, 246, 0.16);
@@ -77,7 +82,7 @@
     padding: 12px 24px;
   }
   .topbar-inner {
-    max-width: 1320px;
+    max-width: 1380px;
     margin: 0 auto;
     display: flex;
     align-items: center;
@@ -175,7 +180,7 @@
 
   /* Main Container */
   .wrap {
-    max-width: 1320px;
+    max-width: 1380px;
     margin: 0 auto;
     padding: 18px 24px 64px;
   }
@@ -224,6 +229,92 @@
     text-overflow: ellipsis;
   }
   .kpi-accent .kpi-micro { color: var(--tan); opacity: 0.9; }
+
+  /* Dark Esri Bubble Map (Matches Auctions) */
+  .map-card {
+    position: relative;
+    z-index: 1;
+    isolation: isolate;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    margin-bottom: 14px;
+    overflow: hidden;
+  }
+  .map-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 15px;
+    background: rgba(20, 29, 46, 0.72);
+    border-bottom: 1px solid rgba(97, 120, 145, 0.24);
+  }
+  .map-title {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--tan);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .map-sub {
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-weight: 400;
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: 12px;
+    color: var(--ink-muted);
+  }
+  .map-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .map-btn {
+    background: var(--bg);
+    color: var(--ink-muted);
+    border: 1px solid var(--border-strong);
+    border-radius: 4px;
+    padding: 4px 9px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: 'IBM Plex Mono', monospace;
+    transition: all 0.15s ease;
+  }
+  .map-btn:hover { color: #fff; border-color: var(--tan); }
+  #contractorMap { height: 400px; width: 100%; background: #0E1522; }
+  #contractorMap.collapsed { display: none; }
+  .leaflet-container { background: #0E1522 !important; font-family: inherit !important; }
+  .leaflet-interactive:focus { outline: none; }
+  .map-legend-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 8px 15px;
+    background: rgba(20, 29, 46, 0.72);
+    border-top: 1px solid rgba(97, 120, 145, 0.22);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10.5px;
+    color: var(--ink-muted);
+  }
+  .legend-items { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+  .leg-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .sr-tooltip {
+    background: #141D2E !important;
+    border: 1px solid rgba(213, 184, 147, 0.5) !important;
+    color: var(--ink) !important;
+    border-radius: 6px !important;
+    padding: 8px 11px !important;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6) !important;
+    font-size: 12px !important;
+  }
+  .sr-tooltip::before { display: none !important; }
 
   /* Command Bar & Collapsible Filter Drawer */
   .cmd-card {
@@ -389,94 +480,6 @@
   }
   .reset-btn:hover { color: var(--rose); border-color: var(--rose); }
 
-  /* 39-County WA Heatmap */
-  .map-card {
-    position: relative;
-    z-index: 1;
-    isolation: isolate;
-    background: var(--bg-elevated);
-    border: 1px solid var(--border);
-    border-radius: 7px;
-    margin-bottom: 14px;
-    overflow: hidden;
-  }
-  .map-header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 9px 15px;
-    background: rgba(20, 29, 46, 0.65);
-    border-bottom: 1px solid rgba(97, 120, 145, 0.22);
-  }
-  .map-title {
-    font-family: 'IBM Plex Mono', monospace;
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--tan);
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-  .map-badge {
-    color: var(--ink-muted);
-    font-family: 'IBM Plex Sans', sans-serif;
-    font-weight: 400;
-    text-transform: none;
-    letter-spacing: 0;
-    font-size: 12px;
-  }
-  .map-controls { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-  .map-legend { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--ink-muted); margin-right: 4px; }
-  .map-swatch { width: 13px; height: 9px; border-radius: 2px; display: inline-block; }
-  .map-btn {
-    background: transparent;
-    color: var(--ink-muted);
-    border: 1px solid var(--border-strong);
-    border-radius: 4px;
-    padding: 4px 10px;
-    font-size: 11px;
-    font-weight: 600;
-    cursor: pointer;
-    font-family: inherit;
-    transition: all 0.15s ease;
-  }
-  .map-btn.active { background: rgba(213, 184, 147, 0.16); color: var(--tan); border-color: var(--tan); }
-  .map-btn:hover { color: #fff; border-color: rgba(213, 184, 147, 0.6); }
-  #srMapContainer { height: 340px; width: 100%; background: var(--bg); }
-  #srMapContainer.collapsed { display: none; }
-  .leaflet-container { background: var(--bg) !important; font-family: inherit !important; }
-  .leaflet-interactive:focus { outline: none; }
-  .sr-tooltip {
-    background: var(--bg) !important;
-    border: 1px solid rgba(213, 184, 147, 0.45) !important;
-    color: var(--ink) !important;
-    border-radius: 6px !important;
-    padding: 8px 11px !important;
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55) !important;
-    font-size: 12px !important;
-  }
-  .sr-tooltip::before { display: none !important; }
-
-  /* Top Renewal Banner */
-  #banner {
-    background: var(--bg-elevated);
-    border: 1px solid var(--border);
-    border-radius: 7px;
-    padding: 12px 18px;
-    margin-bottom: 12px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    flex-wrap: wrap;
-  }
-  #banner:empty { display: none; }
-
   /* Pagination Bars */
   .pager-bar {
     display: flex;
@@ -524,7 +527,7 @@
     margin-left: 4px;
   }
 
-  /* 7-Column Table Shell (Sticky Header Fixed — Zero Overlap) */
+  /* 7-Column Table Shell */
   .table-shell {
     background: var(--bg-elevated);
     border: 1px solid var(--border);
@@ -532,7 +535,7 @@
     overflow: visible;
   }
   .table-scroll { overflow: visible; }
-  @media (max-width: 1019px) {
+  @media (max-width: 1040px) {
     .table-shell { overflow: hidden; }
     .table-scroll { overflow: auto; max-height: 74vh; }
     thead th { top: 0 !important; }
@@ -565,25 +568,13 @@
   thead th.right, tbody td.right { text-align: right; }
 
   tbody td {
-    padding: 12px 14px;
+    padding: 11px 14px;
     border-bottom: 1px solid var(--border);
     vertical-align: middle;
   }
   tbody tr.data-row { cursor: pointer; transition: background 0.12s ease; }
   tbody tr.data-row:hover { background: var(--bg-card); }
-  tbody tr.data-row.rank-one { background: rgba(213, 184, 147, 0.09); }
-  tbody tr.data-row.is-open { background: rgba(213, 184, 147, 0.11); }
-
-  .row-caret {
-    display: inline-block;
-    width: 12px;
-    color: var(--tan);
-    font-size: 10px;
-    margin-right: 4px;
-    transition: transform 0.15s ease;
-    user-select: none;
-  }
-  tr.is-open .row-caret { transform: rotate(90deg); }
+  tbody tr.data-row.is-selected { background: rgba(213, 184, 147, 0.12); }
 
   /* Column 1: Clean Account Cell */
   .acct-top {
@@ -618,7 +609,7 @@
   .acct-sub {
     font-size: 11.5px;
     color: var(--ink-muted);
-    margin-top: 4px;
+    margin-top: 3px;
     padding-left: 28px;
   }
   .tag-es {
@@ -641,7 +632,7 @@
     border: 1px solid rgba(213, 184, 147, 0.3);
   }
 
-  /* Column 2: Mild Pop-Out Exposure Trigger Pills */
+  /* Column 2: Exposure Trigger Pills */
   .triggers-wrap {
     display: flex;
     flex-wrap: wrap;
@@ -661,6 +652,7 @@
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
   }
   .tp-red { background: var(--tp-red-bg); color: var(--tp-red); border: 1px solid var(--tp-red-bd); font-weight: 600; }
+  .tp-green { background: var(--tp-green-bg); color: var(--tp-green); border: 1px solid var(--tp-green-bd); font-weight: 600; }
   .tp-blue { background: var(--tp-blue-bg); color: var(--tp-blue); border: 1px solid var(--tp-blue-bd); }
   .tp-purple { background: var(--tp-purple-bg); color: var(--tp-purple); border: 1px solid var(--tp-purple-bd); font-weight: 600; }
   .tp-amber { background: var(--tp-amber-bg); color: var(--tp-amber); border: 1px solid var(--tp-amber-bd); }
@@ -684,133 +676,129 @@
   .xd-future .xd-date { color: var(--urg-future); font-weight: 500; }
   .xd-future .xd-days { color: var(--urg-future); }
 
-  /* Expanded Pre-Bind Detail Row */
-  tr.detail-row td {
-    padding: 16px 20px 20px;
+  /* Slide-Out Account Brief Drawer (Exact Auctions Replica) */
+  .drawer-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 190;
+    background: rgba(10, 15, 26, 0.52);
+    backdrop-filter: blur(2px);
+  }
+  .drawer-backdrop.open { display: block; }
+  .brief-drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(520px, 100vw);
+    z-index: 200;
     background: var(--bg);
-    border-bottom: 1px solid rgba(213, 184, 147, 0.32);
-  }
-  .detail-meta-grid {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 14px;
-    font-size: 12px;
-    margin-bottom: 12px;
-  }
-  .dm-label { font-size: 10.5px; color: var(--ink-muted); margin-bottom: 3px; }
-  .dm-val { font-weight: 500; color: var(--ink); }
-
-  .pb-card {
-    background: rgba(27, 38, 59, 0.72);
-    border: 1px solid rgba(213, 184, 147, 0.35);
-    border-left: 3px solid var(--tan);
-    border-radius: 6px;
-    padding: 14px 16px;
-  }
-  .pb-top {
+    border-left: 1px solid rgba(213, 184, 147, 0.40);
+    box-shadow: -20px 0 60px rgba(0, 0, 0, 0.65);
+    transform: translateX(100%);
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     display: flex;
-    align-items: center;
+    flex-direction: column;
+  }
+  .brief-drawer.open { transform: translateX(0); }
+  .drawer-head {
+    padding: 18px 20px;
+    background: var(--bg-elevated);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: flex-start;
     justify-content: space-between;
-    gap: 10px;
-    flex-wrap: wrap;
-    margin-bottom: 10px;
+    gap: 12px;
   }
-  .pb-title {
-    font-family: 'IBM Plex Mono', monospace;
-    font-size: 11px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--tan);
-    font-weight: 600;
+  .drawer-close {
+    background: var(--bg);
+    color: var(--ink-muted);
+    border: 1px solid var(--border-strong);
+    border-radius: 5px;
+    width: 30px;
+    height: 30px;
+    font-size: 16px;
+    cursor: pointer;
+    flex-shrink: 0;
   }
-  .pb-badges { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .diff-badge {
+  .drawer-close:hover { color: var(--tan); border-color: var(--tan); }
+  .drawer-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 18px 20px 26px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .dr-box {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 13px 15px;
+  }
+  .dr-box-h {
     font-family: 'IBM Plex Mono', monospace;
     font-size: 10px;
-    padding: 3px 8px;
+    font-weight: 600;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--tan);
+    padding-bottom: 7px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid rgba(97, 120, 145, 0.22);
+  }
+  .dr-kv {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 14px;
+  }
+  .dr-k {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9.5px;
+    color: var(--ink-muted);
+    text-transform: uppercase;
+  }
+  .dr-v {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink);
+    margin-top: 2px;
+    word-break: break-word;
+  }
+  .dr-v a { color: var(--tan); text-decoration: none; }
+  .dr-v a:hover { text-decoration: underline; }
+  .dr-wedge {
+    background: rgba(213, 184, 147, 0.07);
+    border: 1px solid rgba(213, 184, 147, 0.32);
+    border-left: 3px solid var(--tan);
+    border-radius: 6px;
+    padding: 13px 15px;
+    font-size: 12.5px;
+    line-height: 1.58;
+    color: #E2E8F0;
+  }
+  .diff-badge {
+    display: inline-block;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9.5px;
+    padding: 2.5px 7px;
     border-radius: 3px;
     font-weight: 600;
+    margin-bottom: 7px;
   }
   .diff-high { background: rgba(155, 44, 44, 0.25); color: #FCA5A5; border: 1px solid rgba(226, 139, 139, 0.4); }
   .diff-med  { background: rgba(213, 184, 147, 0.16); color: var(--tan); border: 1px solid rgba(213, 184, 147, 0.4); }
   .diff-open { background: rgba(52, 211, 153, 0.15); color: #6EE7B7; border: 1px solid rgba(52, 211, 153, 0.4); }
-
-  .pb-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 10px;
-    margin: 10px 0 12px;
-  }
-  .pb-box {
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 5px;
-    padding: 10px 12px;
-  }
-  .pb-box-head {
-    font-family: 'IBM Plex Mono', monospace;
-    font-size: 9.5px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--tan);
-    font-weight: 600;
-    margin-bottom: 8px;
-    padding-bottom: 5px;
-    border-bottom: 1px solid rgba(97, 120, 145, 0.2);
-  }
-  .pb-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
-  .pb-k { font-size: 9.5px; color: var(--ink-muted); text-transform: uppercase; letter-spacing: 0.04em; }
-  .pb-v { font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 600; color: var(--ink); margin-top: 2px; }
-
-  .pb-wedge {
-    background: var(--bg);
-    border: 1px solid rgba(97, 120, 145, 0.26);
-    border-radius: 5px;
-    padding: 10px 13px;
-    margin-bottom: 11px;
-    font-size: 12.5px;
-    line-height: 1.55;
-    color: #E2E8F0;
-  }
-  .pb-why-label {
-    font-family: 'IBM Plex Mono', monospace;
-    font-size: 10px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--tan);
-    font-weight: 600;
-    margin-bottom: 5px;
-  }
-  .pb-footer {
+  .drawer-foot {
+    padding: 14px 20px;
+    background: var(--bg-elevated);
+    border-top: 1px solid var(--border);
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
+    gap: 8px;
     flex-wrap: wrap;
-  }
-  .clock-pills { display: flex; gap: 6px; flex-wrap: wrap; }
-  .clock-pill {
-    font-family: 'IBM Plex Mono', monospace;
-    font-size: 10px;
-    padding: 2.5px 7px;
-    border-radius: 3px;
-    background: rgba(97, 120, 145, 0.2);
-    color: #CBD5E1;
-    border: 1px solid rgba(97, 120, 145, 0.35);
-  }
-  .pb-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .pb-locked-banner {
-    padding: 11px 14px;
-    background: rgba(27, 38, 59, 0.6);
-    border: 1px dashed rgba(213, 184, 147, 0.38);
-    border-radius: 5px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
-    font-size: 12px;
-    color: var(--ink-muted);
   }
 
   /* Modals */
@@ -927,16 +915,15 @@
   @media (max-width: 1080px) {
     .kpi-strip { grid-template-columns: repeat(3, 1fr); }
     .drawer-grid { grid-template-columns: repeat(2, 1fr); }
-    .detail-meta-grid { grid-template-columns: repeat(2, 1fr); }
-    .pb-grid { grid-template-columns: 1fr; }
   }
   @media (max-width: 768px) {
     .topbar, .wrap { padding-left: 16px; padding-right: 16px; }
     .kpi-strip { grid-template-columns: 1fr 1fr; }
     .price-grid { grid-template-columns: 1fr; }
+    #contractorMap { height: 320px; }
   }
   @media (max-width: 520px) {
-    .kpi-strip, .drawer-grid, .detail-meta-grid { grid-template-columns: 1fr; }
+    .kpi-strip, .drawer-grid { grid-template-columns: 1fr; }
   }
 </style>
 </head>
@@ -945,11 +932,9 @@
 <header class="topbar" id="topbar">
   <div class="topbar-inner">
     <a href="https://searsmontrisk.com" class="brand-link">
-      <!-- North-Facing 3D Aerial Pyramid over Deep Red Compass Disc -->
       <svg width="34" height="34" viewBox="0 0 40 40" fill="none" aria-label="Searsmont Risk Co. Emblem">
         <circle cx="20" cy="21" r="15" fill="#7A2329" stroke="#D5B893" stroke-opacity="0.4" stroke-width="1.2"/>
         <circle cx="20" cy="21" r="12.2" stroke="#D5B893" stroke-opacity="0.22" stroke-width="0.7" stroke-dasharray="2 2"/>
-        <!-- Aerial 3D faceted pyramid pointing True North -->
         <polygon points="20,4 8,30 20,25" fill="#E5C9A3"/>
         <polygon points="20,4 32,30 20,25" fill="#A88961"/>
         <polygon points="8,30 20,25 32,30 20,33" fill="#5E4931" fill-opacity="0.85"/>
@@ -994,6 +979,29 @@
       <div class="kpi-label">Est. Commission Pool</div>
       <div class="kpi-val" id="kpiComm">—</div>
       <div class="kpi-micro">12% avg &bull; <span id="kpiPrem">—</span> est. prem</div>
+    </div>
+  </section>
+
+  <!-- Dark Esri WA Contractor Bubble Map (Matches Auctions) -->
+  <section class="map-card">
+    <div class="map-header">
+      <div class="map-title">
+        <span>WA Commercial Exposure &amp; Renewal Map</span>
+        <span class="map-sub">&middot; Zoom freely &amp; click any pin to open Account Brief</span>
+      </div>
+      <div class="map-controls">
+        <button type="button" class="map-btn" id="mapToggleBtn">Hide Map</button>
+      </div>
+    </div>
+    <div id="contractorMap"></div>
+    <div class="map-legend-bar" id="mapLegendBar">
+      <div class="legend-items">
+        <span class="legend-item"><span class="leg-dot" style="background:#E8836B;"></span>2+ Clocks / Distress</span>
+        <span class="legend-item"><span class="leg-dot" style="background:#D5B893;"></span>1 Clock (Urgent / E&amp;S / CPL)</span>
+        <span class="legend-item"><span class="leg-dot" style="background:#34D399;"></span>Prime Renewal (90–120d)</span>
+        <span class="legend-item"><span class="leg-dot" style="background:#60A5FA;"></span>Standard Pipeline</span>
+      </div>
+      <span id="mapPinCount">— pins plotted</span>
     </div>
   </section>
 
@@ -1117,34 +1125,6 @@
     </div>
   </section>
 
-  <!-- 39-County WA Concentration Heatmap (Collapsed by Default) -->
-  <section class="map-card" id="srMapCard">
-    <div class="map-header">
-      <div class="map-title">
-        <span>WA 39-County Concentration Heatmap</span>
-        <span class="map-badge" id="countyBadge">· Click any county to filter</span>
-      </div>
-      <div class="map-controls">
-        <div class="map-legend">
-          <span>Low</span>
-          <span class="map-swatch" style="background:#283B5A;"></span>
-          <span class="map-swatch" style="background:#4A6583;"></span>
-          <span class="map-swatch" style="background:#B5946B;"></span>
-          <span class="map-swatch" style="background:#8C2D33;"></span>
-          <span>High</span>
-        </div>
-        <button type="button" class="map-btn" id="clearCountyBtn" style="display:none; color:#D5B893; border-color:#D5B893;">Clear County ✕</button>
-        <button type="button" class="map-btn active" id="metricCountBtn">By Accounts</button>
-        <button type="button" class="map-btn" id="metricPremBtn">By Est. Premium</button>
-        <button type="button" class="map-btn" id="mapToggleBtn">Show Map</button>
-      </div>
-    </div>
-    <div id="srMapContainer" class="collapsed"></div>
-  </section>
-
-  <!-- #1 Top Renewal Banner -->
-  <section id="banner"></section>
-
   <!-- Top Pagination Bar -->
   <div class="pager-bar top" id="topPager" style="display:none;"></div>
 
@@ -1176,9 +1156,30 @@
   </section>
 
   <p class="footnote">
-    Entity names, principals, USDOT numbers, and direct contact numbers remain locked on the public index. Primary GL filings of $10M+ are excluded to focus strictly on middle-market accounts. Click any row to inspect license tenure, latest public works award date, commercial fleet exposure, Form 5500 headcount proxy, 24-month FMCSA OOS/crash and WA DOSH / OSHA enforcement metrics, and surety bond details. Estimated premium and commission pools are conservative multi-line models incorporating primary GL limits, public works tiers, carrier class, and FMCSA power unit counts. Data sourced from Washington State L&amp;I statutory filings, Public Works contract registries, USDOT/FMCSA safety records, DOL Form 5500 filings, and WA DOSH / OSHA inspection logs. For exclusive territory feeds or co-broker placement inquiries, contact <span class="mono" style="color:var(--tan);">desk@searsmontrisk.com</span>.
+    Entity names, principals, USDOT numbers, and direct contact numbers remain locked on the public index. Primary GL filings of $10M+ are excluded to focus strictly on middle-market accounts. Click any map pin or table row to open the Account Brief drawer with license tenure, latest public works award date, commercial fleet exposure, Form 5500 headcount proxy, 24-month FMCSA OOS/crash and WA DOSH / OSHA enforcement metrics, and surety bond details. Estimated premium and commission pools are conservative multi-line models incorporating primary GL limits, public works tiers, carrier class, and FMCSA power unit counts. Data sourced from Washington State L&amp;I statutory filings, Public Works contract registries, USDOT/FMCSA safety records, DOL Form 5500 filings, and WA DOSH / OSHA inspection logs. For exclusive territory feeds or co-broker placement inquiries, contact <span class="mono" style="color:var(--tan);">searsmontrisk@gmail.com</span>.
   </p>
 </main>
+
+<!-- Slide-Out Account Brief Drawer (Matches Auctions) -->
+<div class="drawer-backdrop" id="drawerBackdrop"></div>
+<aside class="brief-drawer" id="briefDrawer" aria-hidden="true">
+  <div class="drawer-head">
+    <div>
+      <div class="mono" id="drEyebrow" style="font-size:10px; color:var(--tan); letter-spacing:0.1em; text-transform:uppercase;">ACCOUNT BRIEF</div>
+      <h2 id="drTitle" style="margin:4px 0 4px; font-size:19px; line-height:1.2; color:#fff;">—</h2>
+      <div id="drSub" style="font-size:12px; color:var(--ink-muted);">—</div>
+    </div>
+    <button type="button" class="drawer-close" id="drawerCloseBtn" aria-label="Close Account Brief">✕</button>
+  </div>
+  <div class="drawer-body" id="drawerBody"></div>
+  <div class="drawer-foot">
+    <div style="display:flex; gap:7px; flex-wrap:wrap;">
+      <button type="button" class="btn" id="drZoomBtn">Locate on Map</button>
+      <button type="button" class="btn" id="drCopyBtn">Copy Brief</button>
+    </div>
+    <button type="button" class="btn btn-primary" id="drPdfBtn">↓ Placement Brief PDF</button>
+  </div>
+</aside>
 
 <!-- Broker Login Modal -->
 <div class="modal-backdrop" id="loginBackdrop">
@@ -1219,7 +1220,7 @@
           <li>Pre-Bind Risk Analysis &amp; Placement PDF</li>
           <li>CSV export of unlocked accounts</li>
         </ul>
-        <a href="mailto:access@searsmontrisk.com?subject=Searsmont%20Risk%20Co.%20-%20Request%20Producer%20Access" class="tier-btn">Request Producer Access</a>
+        <a href="mailto:searsmontrisk@gmail.com?subject=Searsmont%20Risk%20Co.%20-%20Request%20Producer%20Access" class="tier-btn">Request Producer Access</a>
       </div>
 
       <div class="price-card featured">
@@ -1236,7 +1237,7 @@
           <li>⚡ 2+ Clocks Distress Stack filter</li>
           <li>Shared team vault &amp; CSV export</li>
         </ul>
-        <a href="mailto:access@searsmontrisk.com?subject=Searsmont%20Risk%20Co.%20-%20Request%20Desk%20Access" class="tier-btn solid">Request Desk Access</a>
+        <a href="mailto:searsmontrisk@gmail.com?subject=Searsmont%20Risk%20Co.%20-%20Request%20Desk%20Access" class="tier-btn solid">Request Desk Access</a>
       </div>
 
       <div class="price-card">
@@ -1252,7 +1253,7 @@
           <li>Custom underwriting clock alerts</li>
           <li>Multi-seat MGA onboarding</li>
         </ul>
-        <a href="mailto:access@searsmontrisk.com?subject=Searsmont%20Risk%20Co.%20-%20Book%20MGA%20Walkthrough" class="tier-btn">Book MGA Walkthrough</a>
+        <a href="mailto:searsmontrisk@gmail.com?subject=Searsmont%20Risk%20Co.%20-%20Book%20MGA%20Walkthrough" class="tier-btn">Book MGA Walkthrough</a>
       </div>
     </div>
     <div class="price-footer">
@@ -1305,6 +1306,52 @@
     "GOLDENDALE":"Klickitat","WHITE SALMON":"Klickitat","STEVENSON":"Skamania","RAYMOND":"Pacific","LONG BEACH":"Pacific"
   };
 
+  // Fallback city & county centroids if Supabase row lacks exact lat/lng
+  const WA_CITY_COORDS = {
+    "SEATTLE":[47.6062,-122.3321],"BELLEVUE":[47.6101,-122.2015],"KENT":[47.3809,-122.2348],"RENTON":[47.4829,-122.2171],
+    "FEDERAL WAY":[47.3223,-122.3126],"KIRKLAND":[47.6769,-122.2060],"AUBURN":[47.3073,-122.2285],"REDMOND":[47.6740,-122.1215],
+    "SAMMAMISH":[47.6163,-122.0356],"SHORELINE":[47.7557,-122.3415],"BURIEN":[47.4704,-122.3468],"BOTHELL":[47.7623,-122.2054],
+    "ISSAQUAH":[47.5301,-122.0326],"DES MOINES":[47.4018,-122.3243],"SEATAC":[47.4485,-122.2923],"MAPLE VALLEY":[47.3665,-122.0437],
+    "WOODINVILLE":[47.7543,-122.1635],"ENUMCLAW":[47.2043,-121.9915],"NORTH BEND":[47.4957,-121.7868],"TUKWILA":[47.4740,-122.2610],
+    "TACOMA":[47.2529,-122.4443],"LAKEWOOD":[47.1718,-122.5185],"PUYALLUP":[47.1854,-122.2929],"UNIVERSITY PLACE":[47.2359,-122.5504],
+    "BONNEY LAKE":[47.1770,-122.1865],"SPANAWAY":[47.1040,-122.4346],"GRAHAM":[47.0529,-122.2943],"GIG HARBOR":[47.3293,-122.5801],
+    "SUMNER":[47.2032,-122.2404],"FIFE":[47.2393,-122.3571],"ORTING":[47.0979,-122.2029],"ROY":[47.0037,-122.5432],
+    "EATONVILLE":[46.8673,-122.2665],"BUCKLEY":[47.1632,-122.0273],
+    "EVERETT":[47.9790,-122.2021],"MARYSVILLE":[48.0518,-122.1771],"EDMONDS":[47.8107,-122.3774],"LYNNWOOD":[47.8209,-122.3151],
+    "LAKE STEVENS":[48.0151,-122.0637],"MUKILTEO":[47.9445,-122.3046],"MONROE":[47.8554,-121.9710],"ARLINGTON":[48.1987,-122.1251],
+    "SNOHOMISH":[47.9129,-122.0982],"STANWOOD":[48.2412,-122.3707],
+    "SPOKANE":[47.6588,-117.4260],"SPOKANE VALLEY":[47.6732,-117.2394],"CHENEY":[47.4874,-117.5758],"LIBERTY LAKE":[47.6743,-117.1124],
+    "VANCOUVER":[45.6387,-122.6615],"CAMAS":[45.5871,-122.3995],"BATTLE GROUND":[45.7809,-122.5334],"WASHOUGAL":[45.5826,-122.3534],
+    "RIDGEFIELD":[45.8151,-122.7426],"WOODLAND":[45.9046,-122.7439],
+    "OLYMPIA":[47.0379,-122.9007],"LACEY":[47.0343,-122.8232],"TUMWATER":[47.0073,-122.9093],"YELM":[46.9420,-122.6060],
+    "BELLINGHAM":[48.7519,-122.4787],"FERNDALE":[48.8465,-122.5916],"LYNDEN":[48.9465,-122.4521],"BLAINE":[48.9937,-122.7471],
+    "YAKIMA":[46.6021,-120.5059],"SUNNYSIDE":[46.3237,-120.0087],"GRANDVIEW":[46.2507,-119.9017],"SELAH":[46.6540,-120.5303],
+    "KENNEWICK":[46.2112,-119.1372],"RICHLAND":[46.2857,-119.2845],"PROSSER":[46.2068,-119.7689],"PASCO":[46.2396,-119.1006],
+    "BREMERTON":[47.5673,-122.6329],"BAINBRIDGE ISLAND":[47.6262,-122.5212],"PORT ORCHARD":[47.5404,-122.6363],"POULSBO":[47.7359,-122.6465],
+    "SILVERDALE":[47.6445,-122.6949],"MOUNT VERNON":[48.4212,-122.3341],"ANACORTES":[48.5126,-122.6127],"BURLINGTON":[48.4757,-122.3254],
+    "SEDRO-WOOLLEY":[48.5039,-122.2360],"LONGVIEW":[46.1382,-122.9382],"KELSO":[46.1468,-122.9084],
+    "WENATCHEE":[47.4235,-120.3103],"EAST WENATCHEE":[47.4157,-120.2931],"MOSES LAKE":[47.1301,-119.2781],"EPHRATA":[47.3176,-119.5536],
+    "QUINCY":[47.2343,-119.8526],"WALLA WALLA":[46.0646,-118.3430],"PULLMAN":[46.7298,-117.1817],"COLFAX":[46.8802,-117.3644],
+    "CENTRALIA":[46.7162,-122.9543],"CHEHALIS":[46.6620,-122.9640],"ELLENSBURG":[46.9965,-120.5478],"CLE ELUM":[47.1954,-120.9392],
+    "PORT ANGELES":[48.1181,-123.4307],"SEQUIM":[48.0795,-123.1018],"PORT TOWNSEND":[48.1170,-122.7604],
+    "ABERDEEN":[46.9754,-123.8157],"HOQUIAM":[46.9809,-123.8893],"OAK HARBOR":[48.2932,-122.6432],"SHELTON":[47.2151,-123.1007],
+    "FRIDAY HARBOR":[48.5343,-123.0170],"CLARKSTON":[46.4163,-117.0454],"OTHELLO":[46.8260,-119.1753],"COLVILLE":[48.5466,-117.9055],
+    "OMAK":[48.4110,-119.5276],"GOLDENDALE":[45.8207,-120.8217],"RAYMOND":[46.6865,-123.7332]
+  };
+
+  const WA_COUNTY_COORDS = {
+    "King":[47.49,-121.84],"Pierce":[47.04,-122.14],"Snohomish":[48.04,-121.72],"Spokane":[47.62,-117.40],
+    "Clark":[45.78,-122.48],"Thurston":[46.93,-122.83],"Whatcom":[48.83,-121.72],"Yakima":[46.46,-120.74],
+    "Benton":[46.24,-119.51],"Franklin":[46.53,-118.90],"Kitsap":[47.64,-122.65],"Skagit":[48.48,-121.80],
+    "Cowlitz":[46.19,-122.68],"Chelan":[47.87,-120.62],"Douglas":[47.74,-119.69],"Grant":[47.21,-119.45],
+    "Walla Walla":[46.23,-118.48],"Whitman":[46.90,-117.52],"Lewis":[46.58,-122.39],"Kittitas":[47.12,-120.68],
+    "Clallam":[48.11,-123.93],"Jefferson":[47.75,-123.56],"Grays Harbor":[47.15,-123.78],"Island":[48.21,-122.67],
+    "Mason":[47.35,-123.18],"San Juan":[48.53,-122.97],"Asotin":[46.19,-117.20],"Adams":[46.98,-118.56],
+    "Stevens":[48.40,-117.85],"Okanogan":[48.55,-119.74],"Klickitat":[45.87,-120.79],"Skamania":[46.02,-121.92],
+    "Pacific":[46.56,-123.70],"Pend Oreille":[48.53,-117.27],"Ferry":[48.47,-118.52],"Lincoln":[47.58,-118.42],
+    "Columbia":[46.30,-117.91],"Garfield":[46.43,-117.54],"Wahkiakum":[46.29,-123.43]
+  };
+
   const WA_IMIS_MAP = [
     ["15500610", "Construction Motor Vehicles (WAC 296-155-610)"],
     ["1550065",  "Trenching & Excavation (WAC 296-155)"],
@@ -1334,18 +1381,15 @@
     filtered: [],
     page: 1,
     pageSize: 25,
-    expandedKey: null,
+    selectedKey: null,
     asbestosOnly: false,
     clocksOnly: false,
-    selectedCounty: "ALL",
-    heatMetric: "count", // "count" | "prem"
-    mapOpen: false,
-    mapDirty: true
+    mapOpen: true
   };
 
-  let mapInstance = null;
-  let geoLoaded = false;
-  const countyLayers = new Map(); // countyName -> layer
+  let map = null;
+  let markerLayer = null;
+  let canvasRenderer = null;
   let searchTimer = null;
 
   const $ = id => document.getElementById(id);
@@ -1391,6 +1435,35 @@
     if (v >= 1e6) return (v / 1e6).toFixed(1) + "M" + suffix;
     if (v >= 1e3) return Math.round(v / 1e3).toLocaleString() + "K" + suffix;
     return v.toLocaleString() + suffix;
+  }
+
+  function hashStr(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  function resolveCoords(r) {
+    const rawLat = Number(r.lat ?? r.latitude);
+    const rawLng = Number(r.lng ?? r.longitude ?? r.lon);
+    if (Number.isFinite(rawLat) && Number.isFinite(rawLng) && rawLat > 18 && rawLat < 72 && rawLng > -180 && rawLng < -60) {
+      return { lat: rawLat, lng: rawLng, exact: true };
+    }
+    const city = (r.city || "").trim().toUpperCase();
+    const base = WA_CITY_COORDS[city] || (r._county ? WA_COUNTY_COORDS[r._county] : null);
+    if (!base) return null;
+    // Small deterministic jitter (~2-4 miles) so city bubbles separate cleanly on the Esri map
+    const h = hashStr(r._key);
+    const angle = ((h & 0xffff) / 65535) * Math.PI * 2;
+    const dist = 0.008 + (((h >>> 16) & 0xffff) / 65535) * 0.032;
+    return {
+      lat: base[0] + Math.sin(angle) * dist,
+      lng: base[1] + Math.cos(angle) * dist * 1.45,
+      exact: false
+    };
   }
 
   function translateHazard(raw) {
@@ -1525,19 +1598,7 @@
     return `Primary ${fmtCompact(gl)} GL on ${carrier} expires ${timing}. Use the ${d !== null && d <= 120 ? "active renewal window" : "early pipeline window"} to benchmark multi-line terms against ${agency}.`;
   }
 
-  function stampSVG() {
-    return `<svg width="56" height="56" viewBox="0 0 64 64" style="flex-shrink:0;">
-      <circle cx="32" cy="32" r="30" fill="none" stroke="var(--tan)" stroke-width="2"/>
-      <circle cx="32" cy="32" r="24" fill="none" stroke="var(--tan)" stroke-width="1"/>
-      <path id="stampPath" d="M 32 8 A 24 24 0 1 1 31.9 8" fill="none"/>
-      <text fill="var(--tan)" style="font-family:'IBM Plex Mono',monospace; font-size:6.2px; letter-spacing:2px;">
-        <textPath href="#stampPath" startOffset="2%">TOP RENEWAL IN WINDOW •</textPath>
-      </text>
-      <text x="32" y="36" text-anchor="middle" fill="var(--tan)" style="font-family:'Fraunces',serif; font-size:13px; font-weight:600;">№1</text>
-    </svg>`;
-  }
-
-  // --- Pre-Index Row Fields Once on Load (Fast Filtering) ---
+  // --- Pre-Index Row Fields Once on Load ---
   function prepareRows(rows, isMaster) {
     let list = rows;
     if (isMaster) {
@@ -1561,6 +1622,8 @@
       r._days = daysUntil(r.insurance_expiration_date);
       r._county = resolveCounty(r);
       r._clocks = getClocks(r);
+      r._coord = resolveCoords(r);
+      r._pinPrio = r._clocks.length >= 2 ? 1 : (r._clocks.length === 1 ? 2 : (r._days !== null && r._days >= 90 && r._days <= 120 ? 3 : 4));
       r._tenureYrs = r.license_effective_date
         ? (Date.now() - new Date(r.license_effective_date + "T00:00:00").getTime()) / (365.25 * 86400000)
         : null;
@@ -1575,9 +1638,67 @@
     return list;
   }
 
+  // --- Dark Esri Bubble Map (Matches Auctions) ---
+  function initMap() {
+    if (map) return;
+    canvasRenderer = L.canvas({ padding: 0.5 });
+    map = L.map("contractorMap", {
+      center: [47.4, -120.5],
+      zoom: 7,
+      minZoom: 5,
+      maxZoom: 16,
+      zoomControl: true,
+      preferCanvas: true
+    });
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
+      attribution: "&copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors",
+      maxZoom: 16
+    }).addTo(map);
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}", {
+      maxZoom: 16
+    }).addTo(map);
+    markerLayer = L.layerGroup().addTo(map);
+  }
+
+  function pinStyle(r) {
+    if (r._clocks.length >= 2) return { color: "#F3B3B3", fillColor: "#E8836B", radius: 6.2, fillOpacity: 0.92, weight: 1.4 };
+    if (r._clocks.length === 1) return { color: "#E5C9A3", fillColor: "#D5B893", radius: 4.8, fillOpacity: 0.84, weight: 0.9 };
+    if (r._days !== null && r._days >= 90 && r._days <= 120) return { color: "#A7F3D0", fillColor: "#34D399", radius: 4.6, fillOpacity: 0.85, weight: 0.9 };
+    return { color: "#93C5FD", fillColor: "#4A6FA5", radius: 3.5, fillOpacity: 0.55, weight: 0.5 };
+  }
+
+  function renderMapPins() {
+    if (!map || !markerLayer) return;
+    markerLayer.clearLayers();
+    if (!state.mapOpen) return;
+
+    // Draw lower-priority blue dots first so high-distress red/tan bubbles sit on top
+    const ordered = [...state.filtered].sort((a, b) => b._pinPrio - a._pinPrio);
+    let plotted = 0;
+
+    for (let i = 0; i < ordered.length; i++) {
+      const r = ordered[i];
+      if (!r._coord) continue;
+      plotted++;
+      const m = L.circleMarker([r._coord.lat, r._coord.lng], { ...pinStyle(r), renderer: canvasRenderer });
+      const title = state.brokerView ? (r.business_name || r.ledger_id) : `Locked · ${r.ledger_id}`;
+      const clkTxt = r._clocks.length ? ` · ${r._clocks.length} Clock${r._clocks.length === 1 ? "" : "s"}` : "";
+      m.bindTooltip(
+        `<div style="font-weight:700; color:#D5B893; margin-bottom:3px;">${escHtml(title)}</div>
+         <div>${escHtml((r.city || "WA").toUpperCase())}, ${escHtml(r.state || "WA")} · <strong>${fmtCompact(r.insurance_amount)} GL</strong>${clkTxt}</div>
+         <div style="color:#94A3B8; font-size:11px; margin-top:2px;">${escHtml(r.insurance_carrier || "Carrier on file")}${r.insurance_expiration_date ? " · Exp " + escHtml(r.insurance_expiration_date) : ""}</div>`,
+        { direction: "top", offset: [0, -5], className: "sr-tooltip" }
+      );
+      m.on("click", () => openDrawer(r._key));
+      m.addTo(markerLayer);
+    }
+    $("mapPinCount").textContent = `${plotted.toLocaleString()} pins plotted`;
+  }
+
   // --- Supabase Data Loading ---
   async function loadSchedule(useMaster) {
-    state.expandedKey = null;
+    closeDrawer();
+    state.selectedKey = null;
     $("tableBody").innerHTML = `<tr><td colspan="7" class="mono" style="text-align:center; padding:42px; color:var(--ink-muted);">Loading ${useMaster ? "unlocked broker" : "public"} contractor index…</td></tr>`;
 
     const fetched = [];
@@ -1683,8 +1804,8 @@
     }
   }
 
-  // --- Single Unified Filtering Engine ---
-  function filterRows(ignoreCounty = false) {
+  // --- Unified Filtering Engine ---
+  function filterRows() {
     const waOnly = $("waOnlyToggle").checked;
     const pwOn = $("pwToggle").checked;
     const minVol = Number($("minVol").value);
@@ -1696,13 +1817,11 @@
     const tenure = $("tenureFilter").value;
     const xWin = $("xDateFilter").value;
     const q = $("searchInput").value.trim().toLowerCase();
-    const county = ignoreCounty ? "ALL" : state.selectedCounty;
 
     const out = [];
     for (let i = 0; i < state.allRows.length; i++) {
       const r = state.allRows[i];
       if (waOnly && (r.state || "WA").trim().toUpperCase() !== "WA") continue;
-      if (county !== "ALL" && r._county !== county) continue;
       if (state.asbestosOnly && r.is_asbestos_certified !== true) continue;
       if (state.clocksOnly && r._clocks.length < 2) continue;
 
@@ -1786,21 +1905,17 @@
       minVolOut.textContent = "All Private + Public";
     }
 
-    state.filtered = filterRows(false);
-    if (resetPage) {
-      state.page = 1;
-      state.expandedKey = null;
-    }
+    state.filtered = filterRows();
+    if (resetPage) state.page = 1;
 
     updateMoreBadge();
     renderKpis();
-    renderBanner();
     renderTable();
+    renderMapPins();
     syncCsvButton();
-    updateHeatmap();
   }
 
-  // --- KPI Strip (Full Filtered Dataset) ---
+  // --- KPI Strip ---
   function renderKpis() {
     const rows = state.filtered;
     let totalFace = 0, esCount = 0, estPrem = 0;
@@ -1856,34 +1971,7 @@
     $("kpiOshaSub").textContent = `${fmtCompact(totalPen)} penalties • ${totalCit.toLocaleString()} cit.`;
   }
 
-  function renderBanner() {
-    const banner = $("banner");
-    if (!state.filtered.length) {
-      banner.innerHTML = "";
-      return;
-    }
-    const top = state.filtered[0];
-    const topUnits = Number(top.power_units || 0);
-    const topVol = Number(top.public_works_total_volume || 0);
-    const topSummary = [
-      topVol > 0 ? `<span class="mono">${fmtCompact(topVol)}</span> across ${(top.public_works_count || 0).toLocaleString()} PW awards` : `${fmtCompact(top.insurance_amount)} Primary GL`,
-      topUnits > 0 ? `<span class="mono">${topUnits} USDOT power unit${topUnits === 1 ? "" : "s"}</span>` : null,
-      escHtml(top.insurance_carrier || "Carrier on file"),
-      `Exp. <span class="mono">${escHtml(top.insurance_expiration_date || "—")}</span>`
-    ].filter(Boolean).join(" &bull; ");
-
-    banner.innerHTML = `
-      <div style="display:flex; align-items:center; gap:14px;">
-        ${stampSVG()}
-        <div>
-          <div class="disp" style="font-size:17px; font-weight:600; color:#fff;">${escHtml(top.ledger_id)} &mdash; ${escHtml((top.city || "WA").toUpperCase())} ${escHtml((top.specialty_description || "GENERAL").toUpperCase())}</div>
-          <div style="font-size:12.5px; color:var(--ink-muted); margin-top:2px;">${topSummary}</div>
-        </div>
-      </div>
-    `;
-  }
-
-  // --- Mild Pop-Out Exposure Trigger Pills ---
+  // --- Trigger Pills ---
   function buildTriggerPills(r) {
     const pills = [];
     const units = Number(r.power_units || 0);
@@ -1933,180 +2021,136 @@
     return pills.length ? pills.join("") : `<span style="color:var(--ink-dim); font-size:11.5px;">—</span>`;
   }
 
-  // --- Expanded Row Markup ---
-  function buildPreBindGridHtml(r) {
+  // --- Slide-Out Account Brief Drawer (Replicating Auctions) ---
+  function openDrawer(key) {
+    const r = state.allRows.find(x => x._key === key);
+    if (!r) return;
+    state.selectedKey = key;
+    renderTable();
+
     const units = Number(r.power_units || 0);
     const delta = Number(r.power_units_delta || 0);
     const drivers = Math.max(Number(r.driver_total || 0), Number(r.total_drivers || 0));
     const mileage = Number(r.mcs150_mileage || 0);
-    const crashes = Number(r.crash_count_24m || 0);
-    const oosRate = Number(r.vehicle_oos_rate || 0);
-
-    const emp = Number(r.dol_active_participants || 0);
-    const planType = r.dol_plan_type || "Unmatched";
-    const estPayroll = emp > 0 ? fmtCompact(emp * 72000) : "—";
-    const pwVol = Number(r.public_works_total_volume || 0);
-
-    const oshaPen = Number(r.osha_penalty_total || 0);
-    const oshaCnt = Number(r.osha_violation_count || 0);
-    const topCfr = translateHazard(r.osha_top_cfr_plain) || "No citations matched";
-    const lastInsp = r.osha_last_inspection || r.dosh_last_date || "—";
-
-    const deltaTag = delta > 0
-      ? `<span class="delta-up">&uarr;${delta}</span>`
-      : (delta < 0 ? `<span style="color:var(--rose); margin-left:3px;">&darr;${Math.abs(delta)}</span>` : "");
-
-    return `
-      <div class="pb-grid">
-        <div class="pb-box">
-          <div class="pb-box-head">FMCSA Fleet &amp; Exposure</div>
-          <div class="pb-metrics">
-            <div><div class="pb-k">Power Units</div><div class="pb-v">${units > 0 ? units.toLocaleString() : "0"}${deltaTag}</div></div>
-            <div><div class="pb-k">Total Drivers</div><div class="pb-v">${drivers > 0 ? drivers.toLocaleString() : "—"}</div></div>
-            <div><div class="pb-k">Annual Mileage</div><div class="pb-v">${fmtMiles(mileage)}</div></div>
-            <div><div class="pb-k">24m Safety</div><div class="pb-v" style="color:${crashes > 0 || oosRate > 0 ? "var(--rose)" : "var(--ink)"};">${crashes} Cr / ${Math.round(oosRate)}% OOS</div></div>
-          </div>
-        </div>
-        <div class="pb-box">
-          <div class="pb-box-head">Headcount Proxy (Form 5500)</div>
-          <div class="pb-metrics">
-            <div><div class="pb-k">Active Workers</div><div class="pb-v">${emp > 0 ? emp.toLocaleString() : "—"}</div></div>
-            <div><div class="pb-k">ERISA Filing</div><div class="pb-v" style="font-size:11px;">${escHtml(emp > 0 ? planType : "Unmatched")}</div></div>
-            <div><div class="pb-k">Est. Payroll Proxy</div><div class="pb-v" style="color:var(--tan);">${estPayroll}</div></div>
-            <div><div class="pb-k">WA Public Works</div><div class="pb-v">${pwVol > 0 ? fmtCompact(pwVol) : "Private"}</div></div>
-          </div>
-        </div>
-        <div class="pb-box">
-          <div class="pb-box-head">OSHA / DOSH Enforcement</div>
-          <div class="pb-metrics">
-            <div><div class="pb-k">Total Penalties</div><div class="pb-v" style="color:${oshaPen >= 10000 ? "var(--rose)" : "var(--ink)"};">${oshaCnt > 0 ? fmtMoney(oshaPen) : "$0"}</div></div>
-            <div><div class="pb-k">Citations</div><div class="pb-v">${oshaCnt > 0 ? oshaCnt.toLocaleString() : "0"}</div></div>
-            <div style="grid-column: 1 / -1;">
-              <div class="pb-k">Top Hazard Standard &bull; Last Insp: ${escHtml(lastInsp)}</div>
-              <div class="pb-v" style="font-size:11px; color:${oshaCnt > 0 ? "var(--tan-hover)" : "var(--ink-muted)"};">${escHtml(topCfr)}</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    `;
-  }
-
-  function buildDetailMarkup(r) {
-    const units = Number(r.power_units || 0);
-    const drivers = Math.max(Number(r.driver_total || 0), Number(r.total_drivers || 0));
     const inspCount = Number(r.inspections_24m || 0);
     const oosCount = Number(r.vehicle_oos_count || 0);
     const oosRate = Number(r.vehicle_oos_rate || 0);
     const crashes = Number(r.crash_count_24m || 0);
     const doshInsp = Number(r.dosh_insp_24m || 0);
     const doshReactive = Number(r.dosh_reactive_24m || 0);
+    const emp = Number(r.dol_active_participants || 0);
+    const estPayroll = emp > 0 ? fmtCompact(emp * 72000) : "—";
+    const oshaCnt = Number(r.osha_violation_count || 0);
+    const oshaPen = Number(r.osha_penalty_total || 0);
+    const topCfr = translateHazard(r.osha_top_cfr_plain) || "None matched";
+    const pwVol = Number(r.public_works_total_volume || 0);
+    const diff = getDifficulty(r.insurance_agency);
+    const addr = [r.address, r.city, r.state, r.zip_code].filter(Boolean).join(", ") || "—";
 
-    const fleetText = units > 0
-      ? `${units} Power Unit${units === 1 ? "" : "s"} / ${drivers} Driver${drivers === 1 ? "" : "s"}${r.fleet_cargo ? ` (${r.fleet_cargo})` : ""}`
-      : "No active USDOT fleet";
+    const paperPill = r._isES
+      ? `<span class="tp tp-red">E&amp;S / SURPLUS</span>`
+      : `<span class="tp tp-green">ADMITTED</span>`;
 
-    let safetyDetail = "";
-    if (oosCount > 0 || crashes > 0) {
-      safetyDetail = `<div class="mono" style="margin-top:4px; font-size:11px; color:var(--rose);">24m FMCSA: ${Math.round(oosRate)}% OOS (${oosCount}/${inspCount} insp) &bull; ${crashes} Crash${crashes === 1 ? "" : "es"}</div>`;
-    } else if (inspCount > 0) {
-      safetyDetail = `<div class="mono" style="margin-top:4px; font-size:11px; color:#34D399;">24m FMCSA: 0% OOS (${inspCount} clean insp) &bull; 0 Crashes</div>`;
-    }
+    const fleetLine = units > 0
+      ? `${units.toLocaleString()} PU${delta > 0 ? ` (+${delta})` : ""} / ${drivers.toLocaleString()} Drv`
+      : "No USDOT Fleet";
 
-    let doshDetail = "";
-    if (doshInsp > 0) {
-      doshDetail = `<div class="mono" style="margin-top:3px; font-size:11px; color:${doshReactive > 0 ? "var(--tan)" : "var(--ink-muted)"};">24m WA DOSH: ${doshInsp} insp (${doshReactive} reactive) &bull; Last ${escHtml(r.dosh_last_date || "—")}</div>`;
-    }
+    const fmcsaSafety = (oosCount > 0 || crashes > 0)
+      ? `${Math.round(oosRate)}% OOS (${oosCount}/${inspCount}) · ${crashes} Crash${crashes === 1 ? "" : "es"}`
+      : (inspCount > 0 ? `0% OOS (${inspCount} clean insp)` : "Unflagged");
 
-    let contactCol = "";
-    if (state.brokerView) {
-      const phone = r.phone_number ? `<a href="tel:${escHtml(r.phone_number)}" style="color:var(--tan); text-decoration:none; font-weight:600;">${escHtml(r.phone_number)}</a>` : "—";
-      const addr = [r.address, r.city, r.state, r.zip_code].filter(Boolean).join(", ");
-      const usdot = r.usdot_number ? ` &bull; USDOT #${escHtml(r.usdot_number)}` : "";
-      const asbLine = r.is_asbestos_certified
-        ? `<div class="mono" style="margin-top:5px; font-size:10.5px; color:var(--tp-purple);">L&amp;I Asbestos: ${escHtml(r.asbestos_cert_num || "Certified")} (Exp. ${escHtml(r.asbestos_exp_date || "—")})${r.asbestos_contact_email ? `<br><a href="mailto:${escHtml(r.asbestos_contact_email)}" style="color:var(--tan); text-decoration:none;">${escHtml(r.asbestos_contact_email)}</a>` : ""}</div>`
-        : "";
-      contactCol = `
-        <div class="dm-label">Principal &amp; Contact</div>
-        <div style="font-weight:600; color:#fff;">${escHtml(r.principal_name || "—")}</div>
-        <div class="mono" style="font-size:11.5px; margin-top:2px;">${phone}</div>
-        <div style="font-size:11px; color:var(--ink-muted); margin-top:2px;">${escHtml(addr)}</div>
-        <div class="mono" style="font-size:10.5px; color:var(--ink-muted); margin-top:2px;">Lic #${escHtml(r.contractor_license_number || "—")}${usdot}</div>
-        ${asbLine}
-      `;
-    } else {
-      const asbPub = r.is_asbestos_certified
-        ? `<div class="mono" style="margin-top:5px; font-size:10.5px; color:var(--tp-purple);">L&amp;I Asbestos Certified (Exp. ${escHtml(r.asbestos_exp_date || "—")})</div>`
-        : "";
-      contactCol = `
-        <div class="dm-label">Entity &amp; Principal</div>
-        <div><a href="mailto:desk@searsmontrisk.com?subject=${encodeURIComponent("Unlock Request — " + r.ledger_id)}" style="color:var(--tan); font-weight:600; text-decoration:none;">Unlock ${escHtml(r.ledger_id)} &rarr;</a></div>
-        ${asbPub}
-      `;
-    }
+    const doshLine = doshInsp > 0
+      ? `${doshInsp} Insp (${doshReactive} Reactive) · ${r.dosh_last_date || "—"}`
+      : "Unflagged";
 
-    const pbGrid = buildPreBindGridHtml(r);
-    let analysisSection = "";
+    const oshaLine = oshaCnt > 0
+      ? `${fmtMoney(oshaPen)} (${oshaCnt} Cit.)`
+      : "$0 (0 Citations)";
 
-    if (!state.brokerView) {
-      analysisSection = `
-        ${pbGrid}
-        <div class="pb-locked-banner">
-          <span>🔒 <strong style="color:#E2E8F0;">Pre-Bind Risk Analysis &amp; Underwriting Wedge</strong> — Sign in to unlock entity identity, incumbent difficulty, dynamic "Why now:" narrative, and Placement Brief PDF.</span>
-          <span class="mono" style="color:var(--tan); font-size:10.5px;">BROKER PORTAL ONLY</span>
+    $("drEyebrow").textContent = `WA L&I · ${(r.specialty_description || "GENERAL").toUpperCase()}${r._clocks.length ? ` · ${r._clocks.length} RISK TRIGGER${r._clocks.length === 1 ? "" : "S"}` : ""}`;
+    $("drTitle").textContent = state.brokerView ? (r.business_name || r.ledger_id || "—") : `Locked · ${r.ledger_id}`;
+    $("drSub").textContent = `${(r.city || "WA").toUpperCase()}, ${r.state || "WA"} ${r.zip_code || ""} · Est. Premium ${fmtCompact(r._prem)}/yr`;
+
+    const wedgeSection = state.brokerView
+      ? `<div class="dr-wedge">
+           <div><span class="diff-badge ${diff.cls}">${escHtml(diff.label)}</span></div>
+           <div class="mono" style="font-size:10px; color:var(--tan); font-weight:600; letter-spacing:0.08em; margin-bottom:5px;">"WHY NOW:" UNDERWRITING WEDGE</div>
+           <div>${escHtml(buildWhyNow(r))}</div>
+         </div>`
+      : `<div class="dr-wedge">
+           <div class="mono" style="font-size:10px; color:var(--tan); font-weight:600; letter-spacing:0.08em; margin-bottom:5px;">PRE-BIND UNDERWRITING WEDGE</div>
+           <div style="color:var(--ink-muted);">🔒 Sign in to Broker Portal to unlock entity identity, incumbent difficulty score, dynamic "Why Now:" narrative, and Placement Brief PDF.</div>
+         </div>`;
+
+    const contactSection = state.brokerView
+      ? `<div class="dr-kv">
+           <div><div class="dr-k">Principal</div><div class="dr-v">${escHtml(r.principal_name || "—")}</div></div>
+           <div><div class="dr-k">Phone</div><div class="dr-v mono">${r.phone_number ? `<a href="tel:${escHtml(r.phone_number)}">${escHtml(r.phone_number)}</a>` : "—"}</div></div>
+           <div><div class="dr-k">WA L&amp;I License #</div><div class="dr-v mono">${escHtml(r.contractor_license_number || "—")}</div></div>
+           <div><div class="dr-k">USDOT Number</div><div class="dr-v mono">${r.usdot_number ? `#${escHtml(r.usdot_number)}` : "—"}</div></div>
+           ${r.asbestos_contact_email ? `<div style="grid-column:1 / -1;"><div class="dr-k">Direct Email (L&amp;I Asbestos)</div><div class="dr-v mono" style="font-size:11.5px;"><a href="mailto:${escHtml(r.asbestos_contact_email)}">${escHtml(r.asbestos_contact_email)}</a></div></div>` : ""}
+           <div style="grid-column:1 / -1;"><div class="dr-k">Street Address</div><div class="dr-v">${escHtml(addr)}</div></div>
+         </div>`
+      : `<div style="font-size:12px; color:var(--ink-muted); line-height:1.5;">
+           🔒 Entity name, principal, phone, and USDOT number are locked on the public index.
+           <div style="margin-top:8px;"><a href="mailto:searsmontrisk@gmail.com?subject=${encodeURIComponent("Unlock Request — " + r.ledger_id)}" style="color:var(--tan); font-weight:600; text-decoration:none;">Request Unlock for ${escHtml(r.ledger_id)} &rarr;</a></div>
+         </div>`;
+
+    $("drawerBody").innerHTML = `
+      <div class="dr-box">
+        <div class="dr-box-h">Statutory Licensing &amp; Coverage</div>
+        <div class="dr-kv">
+          <div><div class="dr-k">Primary GL Limit</div><div class="dr-v mono">${fmtCompact(r.insurance_amount)}</div></div>
+          <div><div class="dr-k">Carrier Paper</div><div class="dr-v">${paperPill}</div></div>
+          <div><div class="dr-k">Incumbent Carrier</div><div class="dr-v">${escHtml(r.insurance_carrier || "—")}</div></div>
+          <div><div class="dr-k">Incumbent Agency</div><div class="dr-v" style="color:${r.insurance_agency ? "var(--ink)" : "var(--tan)"};">${escHtml(r.insurance_agency || "Unlisted / Direct")}</div></div>
+          <div><div class="dr-k">Expiration X-Date</div><div class="dr-v mono" style="color:${r._days !== null && r._days < 90 ? "var(--rose)" : "var(--tan)"};">${escHtml(r.insurance_expiration_date || "—")}${r._days !== null ? ` (${r._days}d)` : ""}</div></div>
+          <div><div class="dr-k">Surety Bond</div><div class="dr-v">${escHtml(r.bond_company || "—")} (${fmtMoney(r.bond_amount)})</div></div>
+          <div><div class="dr-k">Licensed Since</div><div class="dr-v mono">${escHtml(r.license_effective_date || "—")}</div></div>
+          <div><div class="dr-k">Public Works Vol.</div><div class="dr-v mono">${pwVol > 0 ? `${fmtCompact(pwVol)} (${Number(r.public_works_count || 0)} jobs)` : "Private Commercial"}</div></div>
         </div>
-      `;
-    } else {
-      const diff = getDifficulty(r.insurance_agency);
-      const wedge = buildWhyNow(r);
-      const triggers = [...r._clocks];
-      if (Number(r.power_units_delta || 0) > 0) triggers.push(`Fleet +${r.power_units_delta} Units`);
-      if (Number(r.mcs150_mileage || 0) >= 500000) triggers.push(`Mileage: ${fmtMiles(r.mcs150_mileage)}`);
-      if (Number(r.dol_active_participants || 0) > 0) triggers.push(`Form 5500: ${Number(r.dol_active_participants).toLocaleString()} Workers`);
-      if (Number(r.osha_violation_count || 0) > 0) {
-        const niceH = translateHazard(r.osha_top_cfr_plain);
-        triggers.push(`OSHA: ${fmtMoney(r.osha_penalty_total)}${niceH ? " (" + niceH + ")" : ""}`);
-      }
-
-      analysisSection = `
-        <div class="pb-card">
-          <div class="pb-top">
-            <div class="pb-title">PRE-BIND RISK ANALYSIS</div>
-            <div class="pb-badges">
-              <span class="diff-badge ${diff.cls}">${escHtml(diff.label)}</span>
-              <span class="clock-pill" style="color:var(--tan); border-color:rgba(213,184,147,0.4);">${triggers.length} Trigger${triggers.length === 1 ? "" : "s"} Active</span>
-            </div>
-          </div>
-          ${pbGrid}
-          <div class="pb-wedge">
-            <div class="pb-why-label">"WHY NOW:" UNDERWRITING CONVERSATION WEDGE</div>
-            <div>${escHtml(wedge)}</div>
-          </div>
-          <div class="pb-footer">
-            <div class="clock-pills">
-              ${triggers.length ? triggers.map(t => `<span class="clock-pill">${escHtml(t)}</span>`).join("") : `<span class="clock-pill">Standard Renewal Monitoring</span>`}
-            </div>
-            <div class="pb-actions">
-              <button type="button" class="btn" data-copy-key="${escHtml(r._key)}">Copy Call Brief</button>
-              <button type="button" class="btn btn-primary" data-pdf-key="${escHtml(r._key)}">↓ Download Placement Brief PDF</button>
-            </div>
-          </div>
-        </div>
-      `;
-    }
-
-    return `
-      <div class="detail-meta-grid">
-        <div><div class="dm-label">Licensed Since</div><div class="dm-val mono">${escHtml(r.license_effective_date || "—")}</div></div>
-        <div><div class="dm-label">Latest PW Award</div><div class="dm-val mono">${escHtml(r.last_award_date || "Private Commercial")}</div></div>
-        <div><div class="dm-label">Surety Bond</div><div class="dm-val">${escHtml(r.bond_company || "—")} (${fmtMoney(r.bond_amount)})</div></div>
-        <div><div class="dm-label">Fleet &amp; Safety (24m)</div><div class="dm-val">${escHtml(fleetText)}</div>${safetyDetail}${doshDetail}</div>
-        <div>${contactCol}</div>
       </div>
-      ${analysisSection}
+
+      <div class="dr-box">
+        <div class="dr-box-h">Fleet, Headcount &amp; Enforcement Profile</div>
+        <div class="dr-kv">
+          <div><div class="dr-k">USDOT Motor Carrier</div><div class="dr-v mono" style="color:${units > 0 ? "#93C5FD" : "var(--ink)"}; font-size:11.5px;">${escHtml(fleetLine)}</div></div>
+          <div><div class="dr-k">Annual Mileage</div><div class="dr-v mono">${fmtMiles(mileage)}</div></div>
+          <div style="grid-column:1 / -1;"><div class="dr-k">24m FMCSA Safety</div><div class="dr-v mono" style="color:${oosCount > 0 || crashes > 0 ? "var(--rose)" : "var(--ink)"}; font-size:11.5px;">${escHtml(fmcsaSafety)}</div></div>
+          <div><div class="dr-k">Form 5500 Workers</div><div class="dr-v mono">${emp > 0 ? `${emp.toLocaleString()} (${escHtml(r.dol_plan_type || "ERISA")})` : "Unmatched"}</div></div>
+          <div><div class="dr-k">Est. Payroll Proxy</div><div class="dr-v mono" style="color:var(--tan);">${estPayroll}</div></div>
+          <div><div class="dr-k">WA DOSH (24m)</div><div class="dr-v mono" style="color:${doshReactive > 0 ? "var(--tan)" : "var(--ink)"}; font-size:11.5px;">${escHtml(doshLine)}</div></div>
+          <div><div class="dr-k">OSHA Penalties</div><div class="dr-v mono" style="color:${oshaPen >= 10000 ? "var(--rose)" : "var(--ink)"};">${escHtml(oshaLine)}</div></div>
+          <div style="grid-column:1 / -1;"><div class="dr-k">Top Hazard Standard</div><div class="dr-v" style="font-size:11.5px; color:${oshaCnt > 0 ? "var(--tan-hover)" : "var(--ink-muted)"};">${escHtml(topCfr)}</div></div>
+          <div><div class="dr-k">Asbestos / CPL</div><div class="dr-v" style="color:${r.is_asbestos_certified ? "var(--tp-purple)" : "var(--ink)"};">${r.is_asbestos_certified ? `Certified (Exp ${escHtml(r.asbestos_exp_date || "—")})` : "Unflagged"}</div></div>
+          <div><div class="dr-k">Est. Annual Comm (12%)</div><div class="dr-v mono" style="color:var(--tan);">${fmtCompact(r._prem * 0.12)}</div></div>
+        </div>
+      </div>
+
+      ${wedgeSection}
+
+      <div class="dr-box">
+        <div class="dr-box-h">Principal &amp; Direct Contact</div>
+        ${contactSection}
+      </div>
     `;
+
+    $("drZoomBtn").disabled = !r._coord;
+    $("drCopyBtn").disabled = !state.brokerView;
+    $("drPdfBtn").textContent = state.brokerView ? "↓ Placement Brief PDF" : "🔒 Login for PDF";
+
+    $("drawerBackdrop").classList.add("open");
+    $("briefDrawer").classList.add("open");
+    $("briefDrawer").setAttribute("aria-hidden", "false");
   }
 
-  // --- Table & Pager Rendering (Only 25 Rows in DOM at a Time) ---
+  function closeDrawer() {
+    $("drawerBackdrop").classList.remove("open");
+    $("briefDrawer").classList.remove("open");
+    $("briefDrawer").setAttribute("aria-hidden", "true");
+  }
+
+  // --- Table & Pager Rendering ---
   function renderPager(container, total, start, end, totalPages, isBottom) {
     if (!total) {
       container.innerHTML = "";
@@ -2133,7 +2177,6 @@
 
     const go = p => {
       state.page = Math.max(1, Math.min(p, totalPages));
-      state.expandedKey = null;
       renderTable();
       if (isBottom) {
         const y = ($("topPager").getBoundingClientRect().top + window.scrollY) - ($("topbar").offsetHeight || 64) - 8;
@@ -2169,7 +2212,7 @@
 
     tbody.innerHTML = slice.map((r, idx) => {
       const rank = start + idx + 1;
-      const isOpen = state.expandedKey === r._key;
+      const isSel = state.selectedKey === r._key;
       const hasAgency = Boolean(r.insurance_agency && r.insurance_agency.trim());
       const pwVol = Number(r.public_works_total_volume || 0);
       const d = r._days;
@@ -2186,11 +2229,10 @@
         : `<span class="acct-locked">🔒 ${escHtml(r.ledger_id)}</span>`;
 
       return `
-        <tr class="data-row ${rank === 1 ? "rank-one" : ""} ${isOpen ? "is-open" : ""}" data-key="${escHtml(r._key)}">
+        <tr class="data-row ${isSel ? "is-selected" : ""}" data-key="${escHtml(r._key)}">
           <td style="min-width:255px;">
             <div class="acct-top">
               <span class="acct-rank">${rank.toLocaleString()}</span>
-              <span class="row-caret">▸</span>
               ${identityHtml}
               ${r._isES ? `<span class="tag-es">E&amp;S</span>` : ""}
               ${!hasAgency ? `<span class="tag-direct">UNLISTED</span>` : ""}
@@ -2209,128 +2251,11 @@
             </div>
           </td>
         </tr>
-        ${isOpen ? `<tr class="detail-row"><td colspan="7">${buildDetailMarkup(r)}</td></tr>` : ""}
       `;
     }).join("");
 
     renderPager($("topPager"), total, start, end, totalPages, false);
     renderPager($("bottomPager"), total, start, end, totalPages, true);
-  }
-
-  // --- Optimized 39-County WA Leaflet Heatmap (Build Once, Style In Place) ---
-  function getHeatColor(val, maxVal) {
-    if (!val || maxVal <= 0) return "#1B263B";
-    const ratio = val / maxVal;
-    if (ratio >= 0.65) return "#8C2D33";
-    if (ratio >= 0.35) return "#B5946B";
-    if (ratio >= 0.12) return "#4A6583";
-    return "#283B5A";
-  }
-
-  function ensureMapInitialized() {
-    if (mapInstance) return;
-    mapInstance = L.map("srMapContainer", {
-      center: [47.35, -120.5],
-      zoom: 7,
-      minZoom: 6,
-      maxZoom: 10,
-      zoomControl: true,
-      attributionControl: false
-    });
-
-    fetch("https://raw.githubusercontent.com/plotly/datasets/master/geojson-counties-fips.json")
-      .then(r => r.json())
-      .then(geo => {
-        const waFeatures = {
-          type: "FeatureCollection",
-          features: geo.features.filter(f => f.id && String(f.id).startsWith("53"))
-        };
-        L.geoJSON(waFeatures, {
-          style: () => ({ fillColor: "#1B263B", fillOpacity: 0.45, color: "#141D2E", weight: 1 }),
-          onEachFeature: (feature, layer) => {
-            const name = feature.properties.NAME;
-            countyLayers.set(name, layer);
-            layer.bindTooltip("", { sticky: true, className: "sr-tooltip" });
-
-            layer.on("mouseover", () => {
-              layer.setStyle({ weight: 2, color: "#D5B893" });
-              layer.bringToFront();
-            });
-            layer.on("mouseout", () => {
-              const isSel = state.selectedCounty === name;
-              layer.setStyle({ weight: isSel ? 2.5 : 1, color: isSel ? "#D5B893" : "#141D2E" });
-            });
-            layer.on("click", () => {
-              state.selectedCounty = state.selectedCounty === name ? "ALL" : name;
-              applyFilters(true);
-            });
-          }
-        }).addTo(mapInstance);
-        geoLoaded = true;
-        updateHeatmap();
-      })
-      .catch(err => {
-        console.error("WA County GeoJSON load error:", err);
-        $("srMapContainer").innerHTML = `<div style="padding:40px; text-align:center; color:var(--ink-muted);">Unable to load WA county map layer.</div>`;
-      });
-  }
-
-  function updateHeatmap() {
-    const badge = $("countyBadge");
-    const clearBtn = $("clearCountyBtn");
-    if (state.selectedCounty !== "ALL") {
-      badge.textContent = `· Filtered: ${state.selectedCounty} County`;
-      clearBtn.style.display = "inline-block";
-    } else {
-      badge.textContent = "· Click any county to filter";
-      clearBtn.style.display = "none";
-    }
-
-    if (!state.mapOpen || !geoLoaded) {
-      state.mapDirty = true;
-      return;
-    }
-    state.mapDirty = false;
-
-    const rows = filterRows(true);
-    const stats = {};
-    let maxVal = 1;
-
-    for (let i = 0; i < rows.length; i++) {
-      const r = rows[i];
-      const c = r._county;
-      if (!c) continue;
-      if (!stats[c]) stats[c] = { count: 0, prem: 0, es: 0, flagged: 0 };
-      const s = stats[c];
-      s.count++;
-      s.prem += r._prem;
-      if (r._isES) s.es++;
-      if (Number(r.vehicle_oos_count || 0) > 0 || Number(r.crash_count_24m || 0) > 0 || Number(r.dosh_reactive_24m || 0) > 0) {
-        s.flagged++;
-      }
-      const cur = state.heatMetric === "count" ? s.count : s.prem;
-      if (cur > maxVal) maxVal = cur;
-    }
-
-    countyLayers.forEach((layer, name) => {
-      const s = stats[name] || { count: 0, prem: 0, es: 0, flagged: 0 };
-      const val = state.heatMetric === "count" ? s.count : s.prem;
-      const isSel = state.selectedCounty === name;
-
-      layer.setStyle({
-        fillColor: getHeatColor(val, maxVal),
-        fillOpacity: val > 0 ? 0.88 : 0.45,
-        color: isSel ? "#D5B893" : "#141D2E",
-        weight: isSel ? 2.5 : 1
-      });
-
-      layer.setTooltipContent(
-        `<div style="font-weight:700; color:#D5B893; margin-bottom:4px;">${name} County</div>
-         <div>Matching Accounts: <strong>${s.count.toLocaleString()}</strong></div>
-         <div>Est. Premium: <strong>${fmtCompact(s.prem)}</strong></div>
-         <div style="color:#94A3B8; font-size:11px; margin-top:3px;">E&amp;S: ${s.es} · OOS/Crash/DOSH: ${s.flagged}</div>`
-      );
-    });
   }
 
   // --- Full 33-Column Broker CSV Export ---
@@ -2614,7 +2539,7 @@
     pdfMake.createPdf(docDefinition).download(`Searsmont_Placement_Brief_${slug}.pdf`);
   }
 
-  // --- Event Binding (Clean, Single Pass) ---
+  // --- Event Binding ---
   $("searchInput").addEventListener("input", () => {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => applyFilters(true), 120);
@@ -2655,7 +2580,6 @@
     $("waOnlyToggle").checked = true;
     state.asbestosOnly = false;
     state.clocksOnly = false;
-    state.selectedCounty = "ALL";
     $("asbestosBtn").classList.remove("asb-active");
     $("clocksBtn").classList.remove("clocks-active");
     applyFilters(true);
@@ -2663,75 +2587,70 @@
 
   $("exportCsvBtn").addEventListener("click", exportCsv);
 
-  // Map Controls
-  $("clearCountyBtn").addEventListener("click", () => {
-    state.selectedCounty = "ALL";
-    applyFilters(true);
-  });
-  $("metricCountBtn").addEventListener("click", () => {
-    state.heatMetric = "count";
-    $("metricCountBtn").classList.add("active");
-    $("metricPremBtn").classList.remove("active");
-    updateHeatmap();
-  });
-  $("metricPremBtn").addEventListener("click", () => {
-    state.heatMetric = "prem";
-    $("metricPremBtn").classList.add("active");
-    $("metricCountBtn").classList.remove("active");
-    updateHeatmap();
-  });
+  // Map Toggle
   $("mapToggleBtn").addEventListener("click", () => {
     state.mapOpen = !state.mapOpen;
-    $("srMapContainer").classList.toggle("collapsed", !state.mapOpen);
+    $("contractorMap").classList.toggle("collapsed", !state.mapOpen);
+    $("mapLegendBar").style.display = state.mapOpen ? "flex" : "none";
     $("mapToggleBtn").textContent = state.mapOpen ? "Hide Map" : "Show Map";
-    if (state.mapOpen) {
-      ensureMapInitialized();
+    if (state.mapOpen && map) {
       setTimeout(() => {
-        if (mapInstance) mapInstance.invalidateSize();
-        if (state.mapDirty) updateHeatmap();
+        map.invalidateSize();
+        renderMapPins();
       }, 60);
     }
   });
 
-  // Table Row Expansion, Copy Call Brief & PDF Download (Event Delegation)
+  // Table Row Click -> Open Side Drawer
   $("tableBody").addEventListener("click", e => {
-    const pdfBtn = e.target.closest("button[data-pdf-key]");
-    if (pdfBtn) {
-      e.stopPropagation();
-      const row = state.allRows.find(x => x._key === pdfBtn.dataset.pdfKey);
-      if (row) downloadPlacementPdf(row);
-      return;
-    }
-
-    const copyBtn = e.target.closest("button[data-copy-key]");
-    if (copyBtn) {
-      e.stopPropagation();
-      const r = state.allRows.find(x => x._key === copyBtn.dataset.copyKey);
-      if (!r) return;
-      const drivers = Math.max(Number(r.driver_total || 0), Number(r.total_drivers || 0));
-      const brief = [
-        `PRE-BIND RISK ANALYSIS: ${r.business_name || r.ledger_id} (${r.city || ""}, WA)`,
-        `PRINCIPAL: ${r.principal_name || "—"} | PHONE: ${r.phone_number || "—"}`,
-        `COVERAGE: ${fmtCompact(r.insurance_amount)} Primary GL | CARRIER: ${r.insurance_carrier || "—"} | AGENCY: ${r.insurance_agency || "Unlisted"} (${getDifficulty(r.insurance_agency).label})`,
-        `X-DATE: ${r.insurance_expiration_date || "—"} | LIC: ${r.contractor_license_number || "—"}`,
-        `FMCSA FLEET: ${r.power_units || 0} Units (Delta ${r.power_units_delta || 0}) / ${drivers} Drivers | ${fmtMiles(r.mcs150_mileage)} | ${r.crash_count_24m || 0} Crashes / ${Math.round(Number(r.vehicle_oos_rate || 0))}% OOS`,
-        `FORM 5500 PROXY: ${r.dol_active_participants || 0} Active Participants (${r.dol_plan_type || "Unmatched"})`,
-        `OSHA / DOSH: ${r.osha_violation_count || 0} Citations | ${fmtMoney(r.osha_penalty_total)} Penalties | Top Hazard: ${translateHazard(r.osha_top_cfr_plain) || "None"}`,
-        `WHY NOW: ${buildWhyNow(r)}`
-      ].join("\n");
-      navigator.clipboard.writeText(brief).then(() => {
-        copyBtn.textContent = "Copied ✓";
-        setTimeout(() => { copyBtn.textContent = "Copy Call Brief"; }, 1800);
-      });
-      return;
-    }
-
     if (e.target.closest("a, button")) return;
     const tr = e.target.closest("tr.data-row");
-    if (!tr) return;
-    const key = tr.dataset.key;
-    state.expandedKey = state.expandedKey === key ? null : key;
-    renderTable();
+    if (tr) openDrawer(tr.dataset.key);
+  });
+
+  // Drawer Controls
+  $("drawerCloseBtn").addEventListener("click", closeDrawer);
+  $("drawerBackdrop").addEventListener("click", closeDrawer);
+
+  $("drZoomBtn").addEventListener("click", () => {
+    const r = state.allRows.find(x => x._key === state.selectedKey);
+    if (!r || !r._coord || !map) return;
+    if (!state.mapOpen) $("mapToggleBtn").click();
+    closeDrawer();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    map.flyTo([r._coord.lat, r._coord.lng], 12, { duration: 0.7 });
+  });
+
+  $("drCopyBtn").addEventListener("click", () => {
+    const r = state.allRows.find(x => x._key === state.selectedKey);
+    if (!r || !state.brokerView) return;
+    const drivers = Math.max(Number(r.driver_total || 0), Number(r.total_drivers || 0));
+    const brief = [
+      `PRE-BIND RISK ANALYSIS: ${r.business_name || r.ledger_id} (${r.city || ""}, WA)`,
+      `PRINCIPAL: ${r.principal_name || "—"} | PHONE: ${r.phone_number || "—"}`,
+      `COVERAGE: ${fmtCompact(r.insurance_amount)} Primary GL | CARRIER: ${r.insurance_carrier || "—"} | AGENCY: ${r.insurance_agency || "Unlisted"} (${getDifficulty(r.insurance_agency).label})`,
+      `X-DATE: ${r.insurance_expiration_date || "—"} | LIC: ${r.contractor_license_number || "—"}`,
+      `FMCSA FLEET: ${r.power_units || 0} Units (Delta ${r.power_units_delta || 0}) / ${drivers} Drivers | ${fmtMiles(r.mcs150_mileage)} | ${r.crash_count_24m || 0} Crashes / ${Math.round(Number(r.vehicle_oos_rate || 0))}% OOS`,
+      `FORM 5500 PROXY: ${r.dol_active_participants || 0} Active Participants (${r.dol_plan_type || "Unmatched"})`,
+      `OSHA / DOSH: ${r.osha_violation_count || 0} Citations | ${fmtMoney(r.osha_penalty_total)} Penalties | Top Hazard: ${translateHazard(r.osha_top_cfr_plain) || "None"}`,
+      `WHY NOW: ${buildWhyNow(r)}`
+    ].join("\n");
+    navigator.clipboard.writeText(brief).then(() => {
+      $("drCopyBtn").textContent = "Copied ✓";
+      setTimeout(() => { $("drCopyBtn").textContent = "Copy Brief"; }, 1800);
+    });
+  });
+
+  $("drPdfBtn").addEventListener("click", () => {
+    if (!state.brokerView) {
+      closeDrawer();
+      $("srAuthErr").textContent = "";
+      $("loginBackdrop").classList.add("open");
+      $("loginEmail").focus();
+      return;
+    }
+    const r = state.allRows.find(x => x._key === state.selectedKey);
+    if (r) downloadPlacementPdf(r);
   });
 
   // Login & Pricing Modals
@@ -2771,12 +2690,14 @@
 
   document.addEventListener("keydown", e => {
     if (e.key === "Escape") {
+      closeDrawer();
       $("loginBackdrop").classList.remove("open");
       $("pricingBackdrop").classList.remove("open");
     }
   });
 
-  // --- Boot: Check Session First, Then Load Once ---
+  // --- Boot ---
+  initMap();
   (async () => {
     try {
       const { data } = await sb.auth.getSession();
