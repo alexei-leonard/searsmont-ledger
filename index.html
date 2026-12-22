@@ -1418,7 +1418,49 @@
 
   const SUPABASE_URL = "https://jhisabcjarskgttboyti.supabase.co";
   const SUPABASE_KEY = "sb_publishable_N3I24ZYALl-D7TQnj6MlXg_PQ4faA-4";
-  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  const srCookieStorage = (() => {
+    const isProd = typeof window !== "undefined" && /(^|\.)searsmontrisk\.com$/i.test(window.location.hostname);
+    if (!isProd) return window.localStorage;
+    const attrs = "; domain=.searsmontrisk.com; path=/; max-age=2592000; SameSite=Lax; Secure";
+    const delAttrs = "; domain=.searsmontrisk.com; path=/; max-age=0; SameSite=Lax; Secure";
+    const readMap = () => {
+      const out = {};
+      for (const part of (document.cookie || "").split("; ")) {
+        if (!part) continue;
+        const eq = part.indexOf("=");
+        if (eq > 0) out[part.slice(0, eq)] = part.slice(eq + 1);
+      }
+      return out;
+    };
+    return {
+      getItem(key) {
+        const m = readMap();
+        if (m[key] !== undefined) return decodeURIComponent(m[key]);
+        let joined = "";
+        for (let i = 0; m[`${key}.${i}`] !== undefined; i++) joined += m[`${key}.${i}`];
+        return joined ? decodeURIComponent(joined) : null;
+      },
+      setItem(key, value) {
+        this.removeItem(key);
+        const enc = encodeURIComponent(value);
+        const CHUNK = 3000;
+        if (enc.length <= CHUNK) {
+          document.cookie = `${key}=${enc}${attrs}`;
+        } else {
+          for (let i = 0; i * CHUNK < enc.length; i++) {
+            document.cookie = `${key}.${i}=${enc.slice(i * CHUNK, (i + 1) * CHUNK)}${attrs}`;
+          }
+        }
+      },
+      removeItem(key) {
+        document.cookie = `${key}=${delAttrs}`;
+        for (let i = 0; i < 12; i++) document.cookie = `${key}.${i}=${delAttrs}`;
+      }
+    };
+  })();
+  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+    auth: { storage: srCookieStorage, persistSession: true, autoRefreshToken: true }
+  });
 
   const ES_REGEX = /(specialty|surp|lloyd|admiral|scottsdale|canopius|kinsale|crum|aspen|capitol|clear blue|obsidian|richmond|southlake|markel|ascot|nautilus|evanston|burlington|colony|james river|mesa|hudson|starstone|axis|hiscox|excess|mt\. hawley|trisura|united specialty|arch specialty)/i;
   const MEGA_BROKER_REGEX = /(ima\b|hub\b|gallagher|marsh|usi\b|aon\b|willis|wtw\b|lockton|alliant|brown & brown|parker smith|acrisure|assuredpartners|risk strategies|nfp\b)/i;
