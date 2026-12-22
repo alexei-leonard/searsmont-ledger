@@ -1335,14 +1335,14 @@
 <div class="modal-backdrop" id="loginBackdrop">
   <div class="auth-modal">
     <div class="disp" style="font-size:20px; font-weight:600; color:var(--tan); margin-bottom:4px;">Broker Portal Login</div>
-    <div style="font-size:12px; color:var(--ink-muted); margin-bottom:16px;">Sign in to unlock WA contractor entities, principals, phones, direct emails, and USDOT numbers.</div>
+    <div id="loginModalDesc" style="font-size:12px; color:var(--ink-muted); margin-bottom:16px;">Passwordless login — enter your authorized broker email and click the 1-click Magic Link sent to your inbox.</div>
     <form id="loginForm">
-      <input type="email" id="loginEmail" placeholder="Broker email" required autocomplete="email" />
-      <input type="password" id="loginPass" placeholder="Password" required autocomplete="current-password" />
+      <input type="email" id="loginEmail" placeholder="Authorized broker email" required autocomplete="email" />
+      <div id="srAuthMsg" style="font-size:12px; color:#6EE7B7; margin-bottom:8px; display:none;"></div>
       <div id="srAuthErr"></div>
       <div style="display:flex; gap:10px; justify-content:flex-end;">
         <button type="button" class="btn" id="cancelLoginBtn">Cancel</button>
-        <button type="submit" class="btn btn-primary" id="submitLoginBtn">Sign In</button>
+        <button type="submit" class="btn btn-primary" id="submitLoginBtn">Send Magic Login Link</button>
       </div>
     </form>
   </div>
@@ -2836,35 +2836,41 @@
     if (r) downloadPlacementPdf(r);
   });
 
-  // Login & Pricing Modals
-  $("cancelLoginBtn").addEventListener("click", () => $("loginBackdrop").classList.remove("open"));
-  $("loginBackdrop").addEventListener("click", e => { if (e.target === $("loginBackdrop")) $("loginBackdrop").classList.remove("open"); });
+  // Login & Pricing Modals (Passwordless 1-Click Magic Link)
+  function resetLoginUi() {
+    $("srAuthErr").textContent = "";
+    $("srAuthMsg").style.display = "none";
+    $("srAuthMsg").textContent = "";
+    $("submitLoginBtn").textContent = "Send Magic Login Link";
+    $("submitLoginBtn").disabled = false;
+  }
+
+  $("cancelLoginBtn").addEventListener("click", () => { $("loginBackdrop").classList.remove("open"); resetLoginUi(); });
+  $("loginBackdrop").addEventListener("click", e => { if (e.target === $("loginBackdrop")) { $("loginBackdrop").classList.remove("open"); resetLoginUi(); } });
 
   $("loginForm").addEventListener("submit", async e => {
     e.preventDefault();
     const errEl = $("srAuthErr");
+    const msgEl = $("srAuthMsg");
     const btn = $("submitLoginBtn");
+    const emailVal = $("loginEmail").value.trim();
     errEl.textContent = "";
+    msgEl.style.display = "none";
     btn.disabled = true;
-    btn.textContent = "Signing in…";
+    btn.textContent = "Sending link…";
 
-    const { error } = await sb.auth.signInWithPassword({
-      email: $("loginEmail").value.trim(),
-      password: $("loginPass").value
+    const { error } = await sb.auth.signInWithOtp({
+      email: emailVal,
+      options: { shouldCreateUser: false, emailRedirectTo: window.location.origin }
     });
-
     btn.disabled = false;
-    btn.textContent = "Sign In";
+    btn.textContent = "Send Magic Login Link";
     if (error) {
-      errEl.textContent = error.message;
+      errEl.textContent = error.message || "Unable to send login link.";
       return;
     }
-
-    state.isAuth = true;
-    state.brokerView = true;
-    $("loginBackdrop").classList.remove("open");
-    renderAuthBar();
-    await loadSchedule(true);
+    msgEl.textContent = "Magic link sent — check your inbox and click the link to unlock this terminal.";
+    msgEl.style.display = "block";
   });
 
   $("openPricingBtn").addEventListener("click", () => $("pricingBackdrop").classList.add("open"));
@@ -2884,10 +2890,19 @@
   (async () => {
     try {
       const { data } = await sb.auth.getSession();
-      if (data && data.session) {
+      if (data?.session?.user?.app_metadata?.searsmont_broker === true) {
         state.isAuth = true;
         state.brokerView = true;
       }
+      sb.auth.onAuthStateChange((_event, nextSession) => {
+        const nextAuth = Boolean(nextSession?.user?.app_metadata?.searsmont_broker === true);
+        if (nextAuth !== state.isAuth) {
+          state.isAuth = nextAuth;
+          state.brokerView = nextAuth;
+          renderAuthBar();
+          loadSchedule(state.brokerView);
+        }
+      });
     } catch (err) {
       console.warn("Session check skipped:", err);
     }
