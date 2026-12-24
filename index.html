@@ -575,6 +575,7 @@
   }
   .cmd-btn:hover { border-color: var(--tan); color: var(--tan); }
   .cmd-btn.asb-active { background: var(--tp-purple-bg); color: var(--tp-purple); border-color: var(--tp-purple-bd); }
+  .cmd-btn.eco-active { background: var(--tp-green-bg); color: var(--tp-green); border-color: var(--tp-green-bd); }
   .cmd-btn.clocks-active { background: var(--tp-red-bg); color: var(--tp-red); border-color: var(--tp-red-bd); }
   .cmd-btn.has-active { background: var(--tan); color: var(--bg); border-color: var(--tan); }
   .cmd-btn.locked { opacity: 0.6; color: var(--ink-muted); }
@@ -1199,6 +1200,7 @@
         </div>
 
         <button type="button" class="cmd-btn" id="asbestosBtn" title="Isolate WA L&amp;I certified asbestos abatement contractors (CPL / Environmental)">Asbestos / CPL</button>
+        <button type="button" class="cmd-btn" id="ecologyBtn" title="Isolate WA Dept. of Ecology Active USTs (WAC 173-360A mandatory pollution) and MTCA / LUST cleanup sites">UST / Pollution</button>
         <button type="button" class="cmd-btn" id="clocksBtn" title="Isolate accounts firing 2+ simultaneous underwriting triggers">⚡ 2+ Clocks</button>
         <button type="button" class="cmd-btn" id="moreFiltersBtn">More Filters (0) ▾</button>
         <button type="button" class="cmd-btn locked" id="exportCsvBtn">🔒 Export CSV</button>
@@ -1576,6 +1578,7 @@
     pageSize: 25,
     selectedKey: null,
     asbestosOnly: false,
+    ecologyOnly: false,
     clocksOnly: false,
     mapOpen: true
   };
@@ -1715,6 +1718,8 @@
     const doshR = Number(r.dosh_reactive_24m || 0);
     if (doshR > 0) clocks.push(`WA DOSH (${doshR} Reactive)`);
     if (r.is_asbestos_certified) clocks.push("Asbestos / CPL");
+    if (r.ecology_ust_active) clocks.push("Active UST (WAC 173-360A)");
+    if (r._activeCleanup) clocks.push(`WA Ecology (${r.ecology_cleanup_status})`);
     return clocks;
   }
 
@@ -1780,6 +1785,12 @@
     else if (oosCount > 0) hooks.push(`${Math.round(oosRate)}% FMCSA OOS rate`);
     if (r._isES) hooks.push(`surplus lines placement on ${carrier}`);
     if (r.is_asbestos_certified) hooks.push(`active WA L&I asbestos abatement certification (CPL / Environmental)`);
+    if (r.ecology_ust_active) hooks.push(`active WA Ecology regulated Underground Storage Tank (mandatory WAC 173-360A Storage Tank Pollution Liability)`);
+    if (r._activeCleanup) {
+      hooks.push(`active WA Ecology MTCA cleanup site (${r.ecology_cleanup_status}${r.ecology_contaminants ? ` — ${r.ecology_contaminants}` : ""}), driving standalone Contractors Pollution Liability (CPL) & Premises Pollution need`);
+    } else if (r._hasCleanup) {
+      hooks.push(`historical WA Ecology MTCA cleanup footprint (${r.ecology_contaminants || "No Further Action"}) requiring CGL pollution-exclusion review`);
+    }
 
     if (hooks.length) {
       return `Primary ${fmtCompact(gl)} GL on ${carrier} renews ${timing}. Anchor the opening call on ${hooks.join(" + ")}—confirm whether ${agency} has prepared an underwriting submission narrative to defend rate and explore standard-market remarketing.`;
@@ -1811,6 +1822,9 @@
       r._key = String(r.contractor_license_number || r.ledger_id || `idx-${i}`);
       r._pwVol = Number(r.public_works_total_volume || 0);
       r._isES = isES(r.insurance_carrier);
+      r._hasCleanup = Boolean(r.ecology_cleanup_site_id || r.ecology_has_cleanup || r.ecology_cleanup_status);
+      r._activeCleanup = Boolean(r._hasCleanup && r.ecology_cleanup_status && r.ecology_cleanup_status !== "No Further Action");
+      r._hasEcology = Boolean(r.ecology_ust_active || r._hasCleanup);
       r._prem = estAnnualPrem(r);
       r._days = daysUntil(r.insurance_expiration_date);
       r._county = resolveCounty(r);
@@ -1823,7 +1837,8 @@
       r._search = [
         r.ledger_id, r.business_name, r.principal_name, r.city, r._county,
         r.insurance_carrier, r.insurance_agency, r.specialty_description,
-        r.contractor_license_number, r.usdot_number
+        r.contractor_license_number, r.usdot_number,
+        r.ecology_cleanup_status, r.ecology_contaminants
       ].filter(Boolean).join(" ").toLowerCase();
     }
 
@@ -1901,7 +1916,7 @@
     while (true) {
       let q = sb.from(tableName).select("*").range(from, from + chunkSize - 1);
       if (useMaster) {
-        q = q.or("and(insurance_amount.gte.1000000,insurance_amount.lt.10000000),is_asbestos_certified.eq.true");
+        q = q.or("and(insurance_amount.gte.1000000,insurance_amount.lt.10000000),is_asbestos_certified.eq.true,ecology_ust_active.eq.true,ecology_cleanup_site_id.not.is.null");
       }
       const { data, error } = await q;
       if (error) {
@@ -2015,6 +2030,7 @@
       const r = state.allRows[i];
       if (waOnly && (r.state || "WA").trim().toUpperCase() !== "WA") continue;
       if (state.asbestosOnly && r.is_asbestos_certified !== true) continue;
+      if (state.ecologyOnly && !r._hasEcology) continue;
       if (state.clocksOnly && r._clocks.length < 2) continue;
 
       const glAmt = Number(r.insurance_amount || 0);
@@ -2195,6 +2211,18 @@
       pills.push(`<span class="tp tp-purple">ASBESTOS / CPL</span>`);
     }
 
+    if (r.ecology_ust_active) {
+      pills.push(`<span class="tp tp-red">ACTIVE UST &bull; POLLUTION</span>`);
+    }
+
+    if (r._activeCleanup) {
+      const st = String(r.ecology_cleanup_status || "ACTIVE").toUpperCase();
+      const shortSt = st.includes("AWAITING") ? "AWAITING CLEANUP" : (st.includes("MONITORING") ? "MONITORING" : "CLEANUP STARTED");
+      pills.push(`<span class="tp tp-red">MTCA &bull; ${escHtml(shortSt)}</span>`);
+    } else if (r._hasCleanup) {
+      pills.push(`<span class="tp tp-amber">MTCA &bull; NFA</span>`);
+    }
+
     if (units > 0) {
       const dTag = delta > 0 ? `<span class="delta-up">&uarr;${delta}</span>` : "";
       pills.push(`<span class="tp tp-blue">FLEET &bull; ${units}U${dTag}</span>`);
@@ -2322,6 +2350,9 @@
           <div style="grid-column:1 / -1;"><div class="dr-k">Top Hazard Standard</div><div class="dr-v" style="font-size:11.5px; color:${oshaCnt > 0 ? "var(--tan-hover)" : "var(--ink-muted)"};">${escHtml(topCfr)}</div></div>
           <div><div class="dr-k">Asbestos / CPL</div><div class="dr-v" style="color:${r.is_asbestos_certified ? "var(--tp-purple)" : "var(--ink)"};">${r.is_asbestos_certified ? `Certified (Exp ${escHtml(r.asbestos_exp_date || "—")})` : "Unflagged"}</div></div>
           <div><div class="dr-k">Est. Annual Comm (12%)</div><div class="dr-v mono" style="color:var(--tan);">${fmtCompact(r._prem * 0.12)}</div></div>
+          <div><div class="dr-k">WA Ecology UST</div><div class="dr-v" style="color:${r.ecology_ust_active ? "var(--rose)" : "var(--ink)"};">${r.ecology_ust_active ? `Active Regulated Tank${state.brokerView && r.ecology_ust_site_id ? ` (#${escHtml(r.ecology_ust_site_id)})` : ""} • WAC 173-360A` : "Unflagged"}</div></div>
+          <div><div class="dr-k">MTCA / LUST Site</div><div class="dr-v" style="color:${r._activeCleanup ? "var(--rose)" : (r._hasCleanup ? "var(--tan)" : "var(--ink)")};">${r._hasCleanup ? `${escHtml(r.ecology_cleanup_status || "Matched")}${state.brokerView && r.ecology_cleanup_site_id ? ` (#${escHtml(r.ecology_cleanup_site_id)})` : ""}` : "Unflagged"}</div></div>
+          ${r.ecology_contaminants ? `<div style="grid-column:1 / -1;"><div class="dr-k">Ecology Contaminants of Concern</div><div class="dr-v" style="font-size:11.5px; color:var(--tan-hover);">${escHtml(r.ecology_contaminants)}</div></div>` : ""}
         </div>
       </div>
 
@@ -2478,7 +2509,8 @@
       "usdot_number", "power_units", "power_units_delta", "driver_total", "mcs150_mileage",
       "crash_count_24m", "vehicle_oos_rate", "dosh_reactive_24m",
       "dol_active_participants", "dol_plan_type",
-      "osha_violation_count", "osha_penalty_total", "osha_top_cfr_plain", "osha_last_inspection"
+      "osha_violation_count", "osha_penalty_total", "osha_top_cfr_plain", "osha_last_inspection",
+      "ecology_ust_active", "ecology_ust_site_id", "ecology_cleanup_status", "ecology_cleanup_site_id", "ecology_contaminants"
     ];
     const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const csv = "\uFEFF" + [
@@ -2670,7 +2702,9 @@
                       kvRow("WA DOSH (24m)", doshInsp > 0 ? `${doshInsp} Insp (${doshReact} Reactive) • ${r.dosh_last_date || "—"}` : "0 Inspections", doshReact > 0 ? "#9E531A" : "#141D2E"),
                       kvRow("OSHA History", oshaLine, oshaPen >= 10000 ? "#8B3A3A" : "#141D2E"),
                       kvRow("Top Hazard Std", topHazard || "—", oshaCnt > 0 ? "#9E531A" : "#64748B"),
-                      kvRow("Asbestos / CPL", r.is_asbestos_certified ? `${r.asbestos_cert_num || "Certified"} (Exp ${r.asbestos_exp_date || "—"})` : "Not Certified", r.is_asbestos_certified ? "#1E6F50" : "#64748B")
+                      kvRow("Asbestos / CPL", r.is_asbestos_certified ? `${r.asbestos_cert_num || "Certified"} (Exp ${r.asbestos_exp_date || "—"})` : "Not Certified", r.is_asbestos_certified ? "#1E6F50" : "#64748B"),
+                      kvRow("WA Ecology UST", r.ecology_ust_active ? `Active Regulated UST (#${r.ecology_ust_site_id || "—"}) • WAC 173-360A` : "Unflagged", r.ecology_ust_active ? "#8B3A3A" : "#64748B"),
+                      kvRow("MTCA Cleanup", r._hasCleanup ? `${r.ecology_cleanup_status || "Matched"} (#${r.ecology_cleanup_site_id || "—"})${r.ecology_contaminants ? ` — ${r.ecology_contaminants}` : ""}` : "Unflagged", r._activeCleanup ? "#8B3A3A" : (r._hasCleanup ? "#9E531A" : "#64748B"))
                     ]
                   },
                   layout: {
@@ -2780,6 +2814,12 @@
     applyFilters(true);
   });
 
+  $("ecologyBtn").addEventListener("click", () => {
+    state.ecologyOnly = !state.ecologyOnly;
+    $("ecologyBtn").classList.toggle("eco-active", state.ecologyOnly);
+    applyFilters(true);
+  });
+
   $("clocksBtn").addEventListener("click", () => {
     state.clocksOnly = !state.clocksOnly;
     $("clocksBtn").classList.toggle("clocks-active", state.clocksOnly);
@@ -2804,8 +2844,10 @@
     state.minPwVol = 0;
     $("minVol").value = 0;
     state.asbestosOnly = false;
+    state.ecologyOnly = false;
     state.clocksOnly = false;
     $("asbestosBtn").classList.remove("asb-active");
+    $("ecologyBtn").classList.remove("eco-active");
     $("clocksBtn").classList.remove("clocks-active");
     applyFilters(true);
   });
@@ -2858,6 +2900,7 @@
       `FMCSA FLEET: ${r.power_units || 0} Units (Delta ${r.power_units_delta || 0}) / ${drivers} Drivers | ${fmtMiles(r.mcs150_mileage)} | ${r.crash_count_24m || 0} Crashes / ${Math.round(Number(r.vehicle_oos_rate || 0))}% OOS`,
       `FORM 5500 PROXY: ${r.dol_active_participants || 0} Active Participants (${r.dol_plan_type || "Unmatched"})`,
       `OSHA / DOSH: ${r.osha_violation_count || 0} Citations | ${fmtMoney(r.osha_penalty_total)} Penalties | Top Hazard: ${translateHazard(r.osha_top_cfr_plain) || "None"}`,
+      `WA ECOLOGY: UST=${r.ecology_ust_active ? `Active #${r.ecology_ust_site_id || "—"} (WAC 173-360A)` : "Unflagged"} | MTCA=${r._hasCleanup ? `${r.ecology_cleanup_status} #${r.ecology_cleanup_site_id || "—"} (${r.ecology_contaminants || "—"})` : "Unflagged"}`,
       `WHY NOW: ${buildWhyNow(r)}`
     ].join("\n");
     navigator.clipboard.writeText(brief).then(() => {
