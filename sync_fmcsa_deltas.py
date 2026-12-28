@@ -63,28 +63,29 @@ if socrata_token:
 
 BATCH_SIZE = 75
 failed_batches = 0
+consecutive_failures = 0
 for i in range(0, len(dot_list), BATCH_SIZE):
     batch_num = i // BATCH_SIZE + 1
     batch = dot_list[i:i + BATCH_SIZE]
     in_clause = ",".join(batch)
     batch_ok = False
 
-    for attempt in range(5):
+    for attempt in range(3):
         try:
             r = requests.get(
                 FMCSA_API,
                 params={"$where": f"dot_number in ({in_clause})", "$limit": 5000},
                 headers=req_headers,
-                timeout=(15, 60),
+                timeout=(10, 30),
             )
         except requests.RequestException as exc:
-            wait = 15 * (attempt + 1)
+            wait = 5 * (attempt + 1)
             print(f"   Batch {batch_num} network/timeout error ({exc.__class__.__name__}), sleeping {wait}s...")
             time.sleep(wait)
             continue
 
         if r.status_code in (429, 500, 502, 503, 504):
-            wait = 15 * (attempt + 1)
+            wait = 5 * (attempt + 1)
             print(f"   Batch {batch_num} HTTP {r.status_code}, sleeping {wait}s...")
             time.sleep(wait)
             continue
@@ -105,8 +106,14 @@ for i in range(0, len(dot_list), BATCH_SIZE):
 
     if not batch_ok:
         failed_batches += 1
+        consecutive_failures += 1
         print(f"   Skipping batch {batch_num} after retries (FMCSA Socrata unavailable).")
-    time.sleep(4.0)
+        if consecutive_failures >= 2:
+            print("   Circuit breaker tripped (2 consecutive failed batches) — skipping remaining FMCSA batches.")
+            break
+    else:
+        consecutive_failures = 0
+    time.sleep(2.5)
 
 print(f"   Matched {len(fmcsa_map):,} / {len(dot_list):,} live USDOT records (failed batches: {failed_batches}).")
 
